@@ -59,6 +59,23 @@ sudo systemctl enable --now sbomops.timer   # 毎日 04:30
 | `/etc/sbomops/accepted.tsv` | 期限付きの受容リスト |
 | `/var/lib/sbomops/` | SBOM、照合結果、状態 DB (`state.db`)、ログ |
 
+### syft / trivy の更新
+
+`/opt/sbomops/bin/` の syft / trivy は apt / dnf の管理外なので、`apt upgrade` などでは更新されない。
+バージョンは `scripts/install-tools.sh` に固定してあり、次のどれかで入れ直す (どれも sha256 を検証する)。
+
+```sh
+git pull && sudo ./install.sh                  # 本体と一緒に、リポジトリで固定した版へ
+sudo scripts/install-tools.sh                  # syft / trivy だけ入れ直す (既定の配置先は /opt/sbomops/bin)
+sudo env SYFT_VERSION=X.Y.Z TRIVY_VERSION=X.Y.Z scripts/install-tools.sh   # 版を指定する
+```
+
+- 版の指定は `sudo env` の後ろに書く (`sudo` は呼び出し元の環境変数を引き継がないため)。
+  版を指定した場合も、次に `./install.sh` を実行するとリポジトリで固定した版に戻る (`--no-tools` を付ければ戻らない)
+- 版を確かめるには `/opt/sbomops/bin/syft version` と `/opt/sbomops/bin/trivy --version`
+- 脆弱性 DB は毎回の実行で trivy が自動で更新するので、DB のためにバイナリを入れ直す必要はない
+- コンテナ版は、イメージに入っている版を使う。`docker pull ghcr.io/tndkn1/sbom-ops:latest` してから作り直す
+
 ログ:
 
 - 実行ログ: journald (`journalctl -u sbomops.service`) と `/var/lib/sbomops/logs/run-<日付>.log`。
