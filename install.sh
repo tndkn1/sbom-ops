@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# sbomops をこのホストに入れる (root で実行)。再実行すると本体と syft/trivy を更新し、設定は残す。
-#   sudo ./install.sh            本体・ツール・設定の雛形・systemd ユニットを配置
+# sbomops をこのホストに入れる (root で実行)。再実行すると本体を更新し、設定は残す。
+# syft / trivy は事前に apt / dnf で入れておく (README の「必要なもの」)。このスクリプトは入れない。
+#   sudo ./install.sh            本体・設定の雛形・systemd ユニットを配置
 #   sudo ./install.sh --enable   上に加えてタイマーを有効化
-#   sudo ./install.sh --no-tools syft / trivy を入れ直さない
 #   sudo ./install.sh --go       Python 版の代わりに Go 版 (go/sbomops-go、事前にビルド) を入れる
 set -euo pipefail
 
@@ -11,11 +11,10 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 PREFIX=/opt/sbomops
 ETC=/etc/sbomops
 DATA=/var/lib/sbomops
-enable=0 tools=1 use_go=0
+enable=0 use_go=0
 for a in "$@"; do
   case $a in
     --enable) enable=1 ;;
-    --no-tools) tools=0 ;;
     --go) use_go=1 ;;
     *) echo "不明な引数: $a" >&2; exit 2 ;;
   esac
@@ -27,6 +26,14 @@ if (( use_go )); then
     echo "  (cd go && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o sbomops-go ./cmd/sbomops-go)" >&2
     exit 1
   }
+fi
+
+# syft / trivy はパッケージ (apt / dnf) で入れたものを使う
+missing=()
+for t in syft trivy; do command -v "$t" >/dev/null || missing+=("$t"); done
+if (( ${#missing[@]} )); then
+  echo "${missing[*]} が見つかりません。先に apt / dnf で入れてください (手順は README の「必要なもの」)" >&2
+  exit 1
 fi
 
 # Python 3.9 以上 (RHEL 8 は python39 を入れて SBOMOPS_PYTHON=python3.9 を使う)
@@ -63,10 +70,16 @@ if (( use_go )); then
 fi
 ln -sf "$PREFIX/bin/sbomops" /usr/local/bin/sbomops
 
-if (( tools )); then
-  echo "-- syft / trivy"
-  "$SRC/scripts/install-tools.sh" "$PREFIX/bin"
-fi
+# 以前の install.sh が置いた syft / trivy を消す (残っているとパッケージ版より優先して使われる)
+for t in syft trivy; do
+  if [[ -e $PREFIX/bin/$t ]]; then
+    echo "-- 以前の $PREFIX/bin/$t を削除 (以後は $(command -v "$t") を使う)"
+    rm -f "$PREFIX/bin/$t"
+  fi
+done
+echo "-- syft / trivy"
+syft version | grep -E '^Version' | sed 's/^/   syft  /'
+trivy --version | head -1 | sed 's/^/   trivy /'
 
 # 一般ユーザーが書き換えられるファイルが残っていないか
 if bad=$(find "$PREFIX" \( ! -user root -o -perm /022 \) -print -quit) && [[ -n $bad ]]; then

@@ -37,7 +37,7 @@ func FindTool(cfg *Config, name string) (string, error) {
 	}
 	w, err := exec.LookPath(name)
 	if err != nil {
-		return "", fmt.Errorf("%s が見つかりません (scripts/install-tools.sh で入れるか tools.%s を設定)", name, name)
+		return "", fmt.Errorf("%s が見つかりません (apt / dnf で入れるか tools.%s を設定)", name, name)
 	}
 	return w, nil
 }

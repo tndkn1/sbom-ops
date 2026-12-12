@@ -34,8 +34,47 @@ docker run -d --name sbomops --restart unless-stopped \
   - Ubuntu: `apt install python3-yaml`
   - RHEL 9 系: `dnf install python3-pyyaml`
   - RHEL 8 系: `dnf install python39 python39-pyyaml` (install.sh が python3.9 を自動で選ぶ)
-- systemd、curl、tar (install.sh が syft / trivy をバージョン固定・sha256 検証つきで入れる)
+- systemd
+- **syft と trivy (事前に apt / dnf で入れておく)**。install.sh は入れず、`PATH` にないと止まる
 - ホスト全体を見るには root
+
+### syft / trivy のインストール
+
+trivy は公式のパッケージリポジトリを登録して入れる。以後は `apt upgrade` / `dnf upgrade` で更新される。
+
+```sh
+# Ubuntu / Debian
+sudo apt-get install -y wget gnupg
+wget -qO - https://get.trivy.dev/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://get.trivy.dev/deb generic main" \
+  | sudo tee /etc/apt/sources.list.d/trivy.list
+sudo apt-get update && sudo apt-get install -y trivy
+
+# RHEL 系
+sudo tee /etc/yum.repos.d/trivy.repo <<'EOF'
+[trivy]
+name=Trivy repository
+baseurl=https://get.trivy.dev/rpm/releases/$basearch/
+gpgcheck=1
+enabled=1
+gpgkey=https://get.trivy.dev/rpm/public.key
+EOF
+sudo dnf install -y trivy
+```
+
+syft には公式の apt / dnf リポジトリがないので、GitHub Releases の .deb / .rpm をパッケージとして入れる
+(`X.Y.Z` は [リリース](https://github.com/anchore/syft/releases) の版。arm64 では `amd64` を `arm64` にする):
+
+```sh
+# Ubuntu / Debian
+curl -fsSLO https://github.com/anchore/syft/releases/download/vX.Y.Z/syft_X.Y.Z_linux_amd64.deb
+sudo apt-get install -y ./syft_X.Y.Z_linux_amd64.deb
+
+# RHEL 系
+sudo dnf install -y https://github.com/anchore/syft/releases/download/vX.Y.Z/syft_X.Y.Z_linux_amd64.rpm
+```
+
+社内ミラーや構成管理ツールで配っている場合は、それで入れてよい (`syft` と `trivy` が `PATH` にあればよい)。
 
 ## インストール
 
@@ -53,7 +92,7 @@ sudo systemctl enable --now sbomops.timer   # 毎日 04:30
 
 | パス | 内容 |
 |---|---|
-| `/opt/sbomops/` | 本体と syft / trivy |
+| `/opt/sbomops/` | 本体 (syft / trivy は apt / dnf で入れたものを使う) |
 | `/etc/sbomops/config.yaml` | 設定 ([例](config/sbomops.example.yaml)) |
 | `/etc/sbomops/secrets.env` | Slack の Webhook URL (0600) |
 | `/etc/sbomops/accepted.tsv` | 期限付きの受容リスト |
@@ -61,19 +100,14 @@ sudo systemctl enable --now sbomops.timer   # 毎日 04:30
 
 ### syft / trivy の更新
 
-`/opt/sbomops/bin/` の syft / trivy は apt / dnf の管理外なので、`apt upgrade` などでは更新されない。
-バージョンは `scripts/install-tools.sh` に固定してあり、次のどれかで入れ直す (どれも sha256 を検証する)。
+syft / trivy はパッケージなので、OS のパッケージと一緒に更新する。
 
-```sh
-git pull && sudo ./install.sh                  # 本体と一緒に、リポジトリで固定した版へ
-sudo scripts/install-tools.sh                  # syft / trivy だけ入れ直す (既定の配置先は /opt/sbomops/bin)
-sudo env SYFT_VERSION=X.Y.Z TRIVY_VERSION=X.Y.Z scripts/install-tools.sh   # 版を指定する
-```
-
-- 版の指定は `sudo env` の後ろに書く (`sudo` は呼び出し元の環境変数を引き継がないため)。
-  版を指定した場合も、次に `./install.sh` を実行するとリポジトリで固定した版に戻る (`--no-tools` を付ければ戻らない)
-- 版を確かめるには `/opt/sbomops/bin/syft version` と `/opt/sbomops/bin/trivy --version`
+- trivy: リポジトリを登録してあれば `apt upgrade` / `dnf upgrade` で更新される
+- syft: リポジトリがないので、新しい版の .deb / .rpm を上と同じ手順で入れ直す (古い版は置き換わる)
+- 版を確かめるには `syft version` と `trivy --version`
 - 脆弱性 DB は毎回の実行で trivy が自動で更新するので、DB のためにバイナリを入れ直す必要はない
+- 以前の install.sh が `/opt/sbomops/bin/` に置いた syft / trivy は、`./install.sh` を再実行すると削除される
+  (残っているとパッケージ版より優先して使われるため)
 - コンテナ版は、イメージに入っている版を使う。`docker pull ghcr.io/tndkn1/sbom-ops:latest` してから作り直す
 
 ログ:

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # syft と trivy を GitHub Releases から取得し、sha256 を検証して DEST に置く。
+# 開発 (.tools)・CI・コンテナイメージ用。ホストへのインストールでは使わない (ホストでは apt / dnf で入れる)。
 #   usage: scripts/install-tools.sh [DEST]        (既定: /opt/sbomops/bin)
 #   バージョンは環境変数 SYFT_VERSION / TRIVY_VERSION で上書きできる。
 # 必要なもの: curl, tar, sha256sum (Ubuntu / RHEL どちらも標準で入っている)

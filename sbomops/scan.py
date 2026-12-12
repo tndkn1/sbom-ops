@@ -22,7 +22,7 @@ def find_tool(cfg: dict, name: str) -> str:
             return os.path.abspath(c)
     w = shutil.which(name)
     if not w:
-        raise FileNotFoundError(f"{name} が見つかりません (scripts/install-tools.sh で入れるか tools.{name} を設定)")
+        raise FileNotFoundError(f"{name} が見つかりません (apt / dnf で入れるか tools.{name} を設定)")
     return w
 
 
