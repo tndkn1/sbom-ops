@@ -182,7 +182,9 @@ class ScenarioSpecTest(unittest.TestCase):
                     self._run(base, json.load(f))
 
     def _run(self, base: dict, sc: dict):
-        with tempfile.TemporaryDirectory() as d:
+        # 名前が "_" で終わると、{dirname} (safe_name が末尾の "_" を削る) と
+        # 本体の単位 ID (パス全体に safe_name をかける) が食い違うので、末尾を固定する
+        with tempfile.TemporaryDirectory(suffix=".d") as d:
             fake = os.path.join(d, "fake")
             fake_tools.make(fake)
             state = os.path.join(d, "fake-state")
