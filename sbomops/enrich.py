@@ -33,7 +33,7 @@ class Enricher:
     def __init__(self, cfg: dict, data_dir: str):
         e = cfg["enrich"]
         d = os.path.join(data_dir, "feeds")
-        age = parse_duration(e["refresh"]) or 86400
+        age = parse_duration(e["refresh"]) or 43200
         self.kev: set[str] = set()
         self.epss: dict[str, float] = {}
         self.warnings: list[str] = []

@@ -65,7 +65,7 @@ func NewEnricher(cfg *Config, dataDir string) *Enricher {
 	d := filepath.Join(dataDir, "feeds")
 	age := MustDuration(e.Refresh)
 	if age == 0 {
-		age = 86400
+		age = 43200
 	}
 	en := &Enricher{KEV: map[string]bool{}, EPSS: map[string]float64{}}
 	if e.KEV {

@@ -40,14 +40,14 @@ DEFAULTS = {
     "trivy": {
         "db_repository": [],             # ミラーを使う場合に指定
         "extra_args": [],
-        "db_max_age": "3d",              # DB がこれより古いと警告
+        "db_max_age": "1d",              # DB がこれより古いと警告 (日次で更新している前提)
     },
     "enrich": {
         "kev": True,
         "kev_url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
         "epss": True,
         "epss_url": "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
-        "refresh": "1d",
+        "refresh": "12h",               # 日次の実行で毎回取り直す (タイマーの揺らぎで 24h に満たないことがあるため 1d にしない)
     },
     "noise": {
         "old_kernels": True,             # 起動中でないカーネルのパッケージ

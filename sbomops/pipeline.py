@@ -100,7 +100,7 @@ def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: 
     upd = match.db_updated_at(cfg, data)
     if upd:
         age = (now() - parse_iso(upd)).total_seconds()
-        if age > (parse_duration(cfg["trivy"]["db_max_age"]) or 3 * 86400):
+        if age > (parse_duration(cfg["trivy"]["db_max_age"]) or 86400):
             warnings.append(f"trivy DB が古い ({upd})")
     st.set_meta("trivy_db_updated_at", upd)
 

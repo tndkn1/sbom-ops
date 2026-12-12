@@ -147,7 +147,7 @@ func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bo
 		if t, ok := ParseISO(upd); ok {
 			lim := MustDuration(cfg.Trivy.DBMaxAge)
 			if lim == 0 {
-				lim = 3 * 86400
+				lim = 86400
 			}
 			if Now().Sub(t).Seconds() > float64(lim) {
 				*warnings = append(*warnings, fmt.Sprintf("trivy DB が古い (%s)", upd))
