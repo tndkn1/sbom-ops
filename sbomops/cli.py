@@ -18,6 +18,7 @@ sbomops targets      設定から展開したスキャン単位と、次回ス�
 sbomops findings     検出の一覧 (既定: 通知条件を満たす未解消のもの)
 sbomops assess       通知対象を AI (claude / codex) で評価して表示
 sbomops test-notify  テスト通知を送る (--dry-run でペイロードを表示するだけ)
+sbomops versions     syft / trivy の現行の版と最新の版 (GitHub Releases)
 """
 
 
@@ -143,6 +144,13 @@ def cmd_test_notify(a, cfg) -> int:
     return 0
 
 
+def cmd_versions(a, cfg) -> int:
+    from . import versions
+    for _, msg in versions.report(cfg):
+        print(msg)
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="sbomops", description="syft + trivy による SBOM 日次運用",
                                 epilog=USAGE, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -168,6 +176,7 @@ def main(argv=None) -> int:
     s.add_argument("--limit", type=int, default=None)
     t = sub.add_parser("test-notify")
     t.add_argument("--dry-run", action="store_true")
+    sub.add_parser("versions")
     a = p.parse_args(argv)
 
     try:
@@ -181,7 +190,7 @@ def main(argv=None) -> int:
     setup_logging(a.verbose, logfile)
     os.umask(0o077)
     fn = {"run": cmd_run, "status": cmd_status, "targets": cmd_targets, "findings": cmd_findings,
-          "assess": cmd_assess, "test-notify": cmd_test_notify}[a.cmd]
+          "assess": cmd_assess, "test-notify": cmd_test_notify, "versions": cmd_versions}[a.cmd]
     try:
         return fn(a, cfg)
     except pipeline.Locked as e:

@@ -6,7 +6,7 @@ args = sys.argv[1:]
 if "--download-db-only" in args:
     sys.exit(0)
 if args and args[0] == "version":
-    print(json.dumps({"VulnerabilityDB": {"UpdatedAt": "2099-01-01T00:00:00Z"}}))
+    print(json.dumps({"Version": "0.0.1", "VulnerabilityDB": {"UpdatedAt": "2099-01-01T00:00:00Z"}}))
     sys.exit(0)
 out = args[args.index("-o") + 1]
 with open(args[-1]) as f:

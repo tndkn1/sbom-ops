@@ -59,8 +59,9 @@ type Config struct {
 }
 
 type Tools struct {
-	Syft  string `json:"syft"`
-	Trivy string `json:"trivy"`
+	Syft        string `json:"syft"`
+	Trivy       string `json:"trivy"`
+	CheckLatest PyBool `json:"check_latest"`
 }
 
 type Resources struct {

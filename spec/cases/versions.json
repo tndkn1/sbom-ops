@@ -1,0 +1,18 @@
+{
+  "outdated": [
+    ["1.57.2", "1.57.2", false], ["1.57.2", "1.58.0", true], ["1.9.0", "1.10.0", true],
+    ["0.76.2", "0.76.10", true], ["1.58.0", "1.57.2", false], ["1.57", "1.57.1", true],
+    ["1.57.2-rc1", "1.57.2", false], ["dev", "1.0.0", true], ["dev", "dev", false]
+  ],
+  "line": [
+    {"args": ["syft", "1.57.2", "", "1.57.2", "", true], "want": ["INFO", "syft: 現行 1.57.2 / 最新 1.57.2"]},
+    {"args": ["trivy", "0.76.2", "", "0.77.0", "", true], "want": ["WARNING", "trivy: 現行 0.76.2 / 最新 0.77.0 (更新あり)"]},
+    {"args": ["syft", "1.57.2", "", null, "取得できない: timeout", true], "want": ["INFO", "syft: 現行 1.57.2 / 最新 ? (取得できない: timeout)"]},
+    {"args": ["syft", null, "見つからない", "1.57.2", "", true], "want": ["INFO", "syft: 現行 ? (見つからない) / 最新 1.57.2"]},
+    {"args": ["trivy", "0.76.2", "", null, "", false], "want": ["INFO", "trivy: 現行 0.76.2 / 最新 - (tools.check_latest: false)"]}
+  ],
+  "report": [
+    "syft: 現行 0.0.1 / 最新 - (tools.check_latest: false)",
+    "trivy: 現行 0.0.1 / 最新 - (tools.check_latest: false)"
+  ]
+}

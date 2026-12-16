@@ -23,7 +23,11 @@ DEFAULTS = {
     "host_root": "/",                   # 調べるホストのルート (コンテナでは /host。環境変数 SBOMOPS_HOST_ROOT が優先)
     "data_dir": "/var/lib/sbomops",
     "secrets_file": "/etc/sbomops/secrets.env",
-    "tools": {"syft": None, "trivy": None},   # 未指定なら /opt/sbomops/bin → PATH の順に探す
+    "tools": {
+        "syft": None,                    # 未指定なら /opt/sbomops/bin → PATH の順に探す
+        "trivy": None,
+        "check_latest": True,            # run の開始時に GitHub Releases の最新の版を調べてログに出す
+    },
     "resources": {
         "nice": 19,
         "ionice_class": "idle",          # idle | best-effort | none

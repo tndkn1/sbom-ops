@@ -192,6 +192,44 @@ func (p *policySpec) row(t *testing.T, over map[string]any) *Finding {
 	return &f
 }
 
+// ---------------------------------------------------------------- versions
+
+func TestSpecVersions(t *testing.T) {
+	var c struct {
+		Outdated [][]any `json:"outdated"`
+		Line     []struct {
+			Args []any    `json:"args"`
+			Want []string `json:"want"`
+		} `json:"line"`
+		Report []string `json:"report"`
+	}
+	loadSpec(t, "cases/versions.json", &c)
+	for _, x := range c.Outdated {
+		if got := versionOutdated(x[0].(string), x[1].(string)); got != x[2].(bool) {
+			t.Errorf("versionOutdated(%q, %q) = %v", x[0], x[1], got)
+		}
+	}
+	str := func(v any) string { s, _ := v.(string); return s }
+	for _, x := range c.Line {
+		a := x.Args
+		lv, msg := versionLine(str(a[0]), str(a[1]), str(a[2]), str(a[3]), str(a[4]), a[5].(bool))
+		if lv != x.Want[0] || msg != x.Want[1] {
+			t.Errorf("versionLine(%v) = %q, %q; want %v", a, lv, msg, x.Want)
+		}
+	}
+	saved := latestURL
+	latestURL = "http://127.0.0.1:1/%s" // 呼ばれたら取得失敗になり、report が一致しない
+	defer func() { latestURL = saved }()
+	cfg := &Config{Tools: Tools{Syft: filepath.Join(specDir, "fake", "syft"), Trivy: filepath.Join(specDir, "fake", "trivy")}}
+	var got []string
+	for _, x := range VersionReport(cfg) {
+		got = append(got, x[1])
+	}
+	if strings.Join(got, "\n") != strings.Join(c.Report, "\n") {
+		t.Errorf("VersionReport = %q; want %q", got, c.Report)
+	}
+}
+
 func TestSpecPolicy(t *testing.T) {
 	var p policySpec
 	loadSpec(t, "cases/policy.json", &p)

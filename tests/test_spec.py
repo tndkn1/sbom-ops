@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from sbomops import config, match, pipeline, policy, store, targets  # noqa: E402
+from sbomops import config, match, pipeline, policy, store, targets, versions  # noqa: E402
 from sbomops.store import Store  # noqa: E402
 from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name  # noqa: E402
 from tests import fake_tools  # noqa: E402
@@ -60,6 +60,25 @@ class UtilSpecTest(unittest.TestCase):
             self.assertEqual(fnmatch.fnmatch(name, pat), want, (name, pat))
         for root, pats, want in self.c["excludes"]:
             self.assertEqual(targets._excludes(root, pats), want)
+
+
+class VersionsSpecTest(unittest.TestCase):
+    c = load("cases/versions.json")
+
+    def test_outdated_and_line(self):
+        for cur, new, want in self.c["outdated"]:
+            self.assertEqual(versions.outdated(cur, new), want, (cur, new))
+        for x in self.c["line"]:
+            self.assertEqual(list(versions.line(*x["args"])), x["want"])
+
+    def test_report_with_fake_tools(self):
+        with tempfile.TemporaryDirectory() as d:
+            syft, trivy = fake_tools.make(d)
+            cfg = {"tools": {"syft": syft, "trivy": trivy, "check_latest": False}}
+            with mock.patch("urllib.request.urlopen") as op:
+                got = [msg for _, msg in versions.report(cfg)]
+                op.assert_not_called()
+            self.assertEqual(got, self.c["report"])
 
 
 class PolicySpecTest(unittest.TestCase):

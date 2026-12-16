@@ -8,7 +8,7 @@ import os
 import shutil
 import time
 
-from . import host, match, notify, policy, scan, targets
+from . import host, match, notify, policy, scan, targets, versions
 from .enrich import Enricher
 from .store import Store
 from .util import fmt_duration, iso, log, now, parse_duration, parse_iso
@@ -255,6 +255,15 @@ def retention(cfg: dict, today: dt.date | None = None) -> None:
         log.info("retention: %d 日より古い実行ログ %d 件を削除", ldays, n)
 
 
+def log_versions(cfg: dict) -> None:
+    """syft / trivy の現行と最新の版をログに出す (失敗しても run は続ける)"""
+    try:
+        for level, msg in versions.report(cfg):
+            (log.warning if level == "WARNING" else log.info)("tools: %s", msg)
+    except Exception as e:  # noqa: BLE001
+        log.warning("tools: 版を調べられない: %s", e)
+
+
 def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dry_run=False,
         do_assess=None) -> int:
     data = cfg["data_dir"]
@@ -268,6 +277,7 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
     summary = {}
     try:
         host.log_summary()
+        log_versions(cfg)
         fp = host.os_fingerprint()
         prev = st.get_meta("os_fingerprint")
         if prev and prev != fp and cfg["run"].get("rescan_on_os_change", True):

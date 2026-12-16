@@ -104,7 +104,8 @@ syft / trivy はパッケージなので、OS のパッケージと一緒に更�
 
 - trivy: リポジトリを登録してあれば `apt upgrade` / `dnf upgrade` で更新される
 - syft: リポジトリがないので、新しい版の .deb / .rpm を上と同じ手順で入れ直す (古い版は置き換わる)
-- 版を確かめるには `syft version` と `trivy --version`
+- 現行の版と最新の版 (GitHub Releases) は毎回の `run` の開始時にログに出る (`tools: trivy: 現行 0.76.2 / 最新 0.77.0 (更新あり)`)。
+  `sbomops versions` でも表示できる。コンテナは起動時にも出す。GitHub に問い合わせたくなければ `tools.check_latest: false`
 - 脆弱性 DB は毎回の実行で trivy が自動で更新するので、DB のためにバイナリを入れ直す必要はない
 - 以前の install.sh が `/opt/sbomops/bin/` に置いた syft / trivy は、`./install.sh` を再実行すると削除される
   (残っているとパッケージ版より優先して使われるため)
@@ -123,6 +124,7 @@ syft / trivy はパッケージなので、OS のパッケージと一緒に更�
 sbomops run [--only ID,...] [--force] [--no-scan] [--dry-run] [--no-notify] [--no-assess]
 sbomops status                # 単位ごとの最終スキャン・所要時間・ピーク RSS・件数、直近の実行
 sbomops targets [-v]          # 設定から展開した単位と、次回スキャンするか (-v は syft の引数も)
+sbomops versions              # syft / trivy の現行の版と最新の版
 sbomops findings [--all] [--unit 'proj:*'] [--json]
 sbomops assess [--limit N]    # 通知対象を AI で評価して表示
 sbomops test-notify [--dry-run]

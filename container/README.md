@@ -32,6 +32,7 @@ docker run -d --name sbomops --restart unless-stopped \
 docker run --rm -v /:/host:ro -v sbomops-data:/var/lib/sbomops ghcr.io/tndkn1/sbom-ops run --dry-run
 docker exec sbomops sbomops status
 docker exec sbomops sbomops findings
+docker exec sbomops sbomops versions   # syft / trivy の現行と最新の版 (起動時と毎回の run の開始時にもログに出る)
 docker exec -e SLACK_WEBHOOK_URL=... sbomops sbomops test-notify
 ```
 

@@ -1,7 +1,7 @@
 {
   "data_dir": "{dir}/data",
   "secrets_file": "",
-  "tools": {"syft": "{fake}/syft", "trivy": "{fake}/trivy"},
+  "tools": {"syft": "{fake}/syft", "trivy": "{fake}/trivy", "check_latest": false},
   "resources": {"nice": 0, "ionice_class": "none"},
   "enrich": {"kev": false, "epss": false},
   "noise": {"distro_owned": false},

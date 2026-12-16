@@ -6,7 +6,8 @@
     "secrets_file": "/etc/sbomops/secrets.env",
     "tools": {
       "syft": null,
-      "trivy": null
+      "trivy": null,
+      "check_latest": true
     },
     "resources": {
       "nice": 19,

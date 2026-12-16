@@ -4,7 +4,7 @@
 
 - 設定ファイル (`/etc/sbomops/config.yaml`)・状態 DB (`/var/lib/sbomops/state.db`)・Slack の通知内容は Python 版と同じ。
   同じ `data_dir` を使えば、途中から Python 版 ↔ Go 版を入れ替えても検出の履歴 (通知済み・解消) が引き継がれる
-- サブコマンド・オプション・終了コードも同じ (`run` / `status` / `targets` / `findings` / `assess` / `test-notify`)
+- サブコマンド・オプション・終了コードも同じ (`run` / `status` / `targets` / `findings` / `assess` / `test-notify` / `versions`)
 - 振る舞いは `../spec/` の共通データで Python 版と同じであることを確かめている (同期の手順は [spec/README.md](../spec/README.md))
 
 ## ビルド

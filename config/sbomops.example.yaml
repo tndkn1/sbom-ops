@@ -7,6 +7,11 @@
 data_dir: /var/lib/sbomops
 secrets_file: /etc/sbomops/secrets.env   # SLACK_WEBHOOK_URL=... (0600)
 
+# tools:
+#   syft: /usr/bin/syft         # 既定: /opt/sbomops/bin → PATH の順に探す
+#   trivy: /usr/bin/trivy
+#   check_latest: true          # run の開始時に syft / trivy の最新の版を GitHub Releases に問い合わせてログに出す
+
 # ---------------------------------------------------------------- 実行時の負荷
 resources:
   nice: 19                      # CPU 優先度 (0-19、大きいほど低い)

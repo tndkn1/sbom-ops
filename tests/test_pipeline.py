@@ -28,7 +28,7 @@ class PipelineTest(unittest.TestCase):
         self.user = {
             "data_dir": os.path.join(d, "data"),
             "secrets_file": "",
-            "tools": {"syft": syft, "trivy": trivy},
+            "tools": {"syft": syft, "trivy": trivy, "check_latest": False},
             "resources": {"nice": 0, "ionice_class": "none"},
             "enrich": {"kev": False, "epss": False},
             "noise": {"distro_owned": False},

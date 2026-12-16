@@ -19,6 +19,7 @@ sbomops-go targets      設定から展開したスキャン単位と、次回�
 sbomops-go findings     検出の一覧 (既定: 通知条件を満たす未解消のもの)
 sbomops-go assess       通知対象を AI (claude / codex) で評価して表示
 sbomops-go test-notify  テスト通知を送る (--dry-run でペイロードを表示するだけ)
+sbomops-go versions     syft / trivy の現行の版と最新の版 (GitHub Releases)
 `
 
 type globalOpts struct {
@@ -83,6 +84,10 @@ func Main(argv []string, stdout, stderr io.Writer) int {
 		rc, err = cmdAssess(cfg, args, stdout, stderr)
 	case "test-notify":
 		rc, err = cmdTestNotify(cfg, args, stderr)
+	case "versions":
+		for _, x := range VersionReport(cfg) {
+			fmt.Fprintln(stdout, x[1])
+		}
 	default:
 		fmt.Fprintf(stderr, "不明なコマンド: %s\n\n", cmd)
 		fs.Usage()

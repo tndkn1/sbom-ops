@@ -2,6 +2,9 @@
 # テスト用の偽 syft。$FAKE_STATE/version の中身 (1.0 など) を example パッケージの版として SBOM を書く。
 import json, os, sys
 args = sys.argv[1:]
+if args and args[0] == "version":
+    print(json.dumps({"application": "syft", "version": "0.0.1"}))
+    sys.exit(0)
 out = [a.split("=", 1)[1] for a in args if a.startswith("cyclonedx-json=")][0]
 ver = open(os.path.join(os.environ["FAKE_STATE"], "version")).read().strip()
 bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [

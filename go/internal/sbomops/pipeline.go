@@ -460,6 +460,7 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 	}
 
 	LogHostSummary()
+	logVersions(cfg)
 	fp := OSFingerprint()
 	prev := st.GetMetaString("os_fingerprint")
 	force := o.Force
