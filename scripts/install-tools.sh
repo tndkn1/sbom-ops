@@ -7,7 +7,7 @@
 set -euo pipefail
 
 SYFT_VERSION="${SYFT_VERSION:-1.57.2}"
-TRIVY_VERSION="${TRIVY_VERSION:-0.76.2}"
+TRIVY_VERSION="${TRIVY_VERSION:-0.77.0}"
 DEST="${1:-/opt/sbomops/bin}"
 
 case "$(uname -m)" in
