@@ -201,9 +201,18 @@ func TestSpecVersions(t *testing.T) {
 			Args []any    `json:"args"`
 			Want []string `json:"want"`
 		} `json:"line"`
+		DBLine []struct {
+			JSON map[string]any `json:"json"`
+			Want string         `json:"want"`
+		} `json:"db_line"`
 		Report []string `json:"report"`
 	}
 	loadSpec(t, "cases/versions.json", &c)
+	for _, x := range c.DBLine {
+		if got := dbLine(x.JSON); got != x.Want {
+			t.Errorf("dbLine(%v) = %q; want %q", x.JSON, got, x.Want)
+		}
+	}
 	for _, x := range c.Outdated {
 		if got := versionOutdated(x[0].(string), x[1].(string)); got != x[2].(bool) {
 			t.Errorf("versionOutdated(%q, %q) = %v", x[0], x[1], got)

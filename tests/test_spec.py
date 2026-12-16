@@ -70,6 +70,8 @@ class VersionsSpecTest(unittest.TestCase):
             self.assertEqual(versions.outdated(cur, new), want, (cur, new))
         for x in self.c["line"]:
             self.assertEqual(list(versions.line(*x["args"])), x["want"])
+        for x in self.c["db_line"]:
+            self.assertEqual(versions.db_line(x["json"]), x["want"])
 
     def test_report_with_fake_tools(self):
         with tempfile.TemporaryDirectory() as d:

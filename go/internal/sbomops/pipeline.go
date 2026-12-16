@@ -142,6 +142,7 @@ func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bo
 		}
 		*warnings = append(*warnings, "trivy DB を更新できず、前回の DB で照合: "+errText(err, 200))
 	}
+	logInfo("tools: %s", dbReport(cfg))
 	upd := TrivyDBUpdatedAt(cfg, data)
 	if upd != "" {
 		if t, ok := ParseISO(upd); ok {

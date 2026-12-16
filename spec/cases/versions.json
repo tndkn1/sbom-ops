@@ -11,8 +11,18 @@
     {"args": ["syft", null, "見つからない", "1.57.2", "", true], "want": ["INFO", "syft: 現行 ? (見つからない) / 最新 1.57.2"]},
     {"args": ["trivy", "0.76.2", "", null, "", false], "want": ["INFO", "trivy: 現行 0.76.2 / 最新 - (tools.check_latest: false)"]}
   ],
+  "db_line": [
+    {"json": {"Version": "0.77.0", "VulnerabilityDB": {"Version": 2, "NextUpdate": "2026-12-16T13:08:55.247744832Z",
+      "UpdatedAt": "2026-12-15T13:08:55.247745082Z", "DownloadedAt": "2026-12-15T18:00:19.259821037Z"}},
+     "want": "trivy DB: v2 / 作成 2026-12-15 13:08 UTC / 取得 2026-12-15 18:00 UTC"},
+    {"json": {"Version": "0.77.0"}, "want": "trivy DB: なし (run で取得する)"},
+    {"json": {"Version": "0.77.0", "VulnerabilityDB": {"UpdatedAt": "2099-01-01T00:00:00Z"}},
+     "want": "trivy DB: v? / 作成 2099-01-01 00:00 UTC / 取得 ?"},
+    {"json": null, "want": "trivy DB: ? (trivy を実行できない)"}
+  ],
   "report": [
     "syft: 現行 0.0.1 / 最新 - (tools.check_latest: false)",
-    "trivy: 現行 0.0.1 / 最新 - (tools.check_latest: false)"
+    "trivy: 現行 0.0.1 / 最新 - (tools.check_latest: false)",
+    "trivy DB: v? / 作成 2099-01-01 00:00 UTC / 取得 ?"
   ]
 }

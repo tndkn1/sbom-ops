@@ -1,7 +1,9 @@
-"""syft / trivy の現行の版と、GitHub Releases にある最新の版を調べる (run の開始時と `sbomops versions` で表示)"""
+"""syft / trivy の現行の版と GitHub Releases にある最新の版、trivy の脆弱性 DB の版を調べる
+(run の開始時と `sbomops versions` で表示)"""
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import urllib.request
@@ -9,25 +11,45 @@ import urllib.request
 from .scan import find_tool
 
 UA = "sbomops/1.0"
-# (名前, GitHub のリポジトリ, 版を JSON で出す引数, その JSON で版が入っているキー)
+# (名前, GitHub のリポジトリ, その JSON で版が入っているキー)
 TOOLS = [
-    ("syft", "anchore/syft", ["version", "-o", "json"], "version"),
-    ("trivy", "aquasecurity/trivy", ["version", "--format", "json"], "Version"),
+    ("syft", "anchore/syft", "version"),
+    ("trivy", "aquasecurity/trivy", "Version"),
 ]
 LATEST_URL = "https://api.github.com/repos/{repo}/releases/latest"
 
 
-def current(cfg: dict, name: str, args: list[str], key: str) -> tuple[str | None, str]:
-    """(版, 取れなかった理由)"""
+def _args(cfg: dict, name: str) -> list[str]:
+    """版を JSON で出す引数。trivy は DB の情報も出すように cache-dir を渡す"""
+    if name == "syft":
+        return ["version", "-o", "json"]
+    a = ["version"]
+    if cfg.get("data_dir"):
+        a += ["--cache-dir", os.path.join(cfg["data_dir"], "trivy-cache")]
+    return a + ["--format", "json"]
+
+
+def version_json(cfg: dict, name: str) -> tuple[dict | None, str]:
+    """(`<tool> version` の JSON, 取れなかった理由)"""
     try:
         exe = find_tool(cfg, name)
     except FileNotFoundError:
         return None, "見つからない"
     try:
-        r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=60)
-        v = json.loads(r.stdout).get(key)
-    except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as e:
+        r = subprocess.run([exe, *_args(cfg, name)], capture_output=True, text=True, timeout=60)
+        j = json.loads(r.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
         return None, f"版を読めない: {str(e)[:100]}"
+    if not isinstance(j, dict):
+        return None, "版を読めない"
+    return j, ""
+
+
+def current(j: dict | None, err: str, key: str) -> tuple[str | None, str]:
+    """(版, 取れなかった理由)"""
+    if j is None:
+        return None, err
+    v = j.get(key)
     if not v or not isinstance(v, str):
         return None, "版を読めない"
     return v.removeprefix("v"), ""
@@ -75,11 +97,41 @@ def line(name: str, cur: str | None, cur_err: str, new: str | None, new_err: str
     return "INFO", s
 
 
+def _ts(s) -> str:
+    """trivy の時刻 (2026-12-15T13:08:55.247745082Z) を分までにする"""
+    if not s or not isinstance(s, str):
+        return "?"
+    if len(s) >= 16 and s[10] == "T":
+        return s[:10] + " " + s[11:16] + (" UTC" if s.endswith("Z") else "")
+    return s
+
+
+def db_line(j: dict | None) -> str:
+    """trivy の脆弱性 DB の版 (スキーマ)・作成日時・取得日時。j は `trivy version` の JSON (None は実行できない)"""
+    if j is None:
+        return "trivy DB: ? (trivy を実行できない)"
+    db = j.get("VulnerabilityDB")
+    if not isinstance(db, dict) or not db:
+        return "trivy DB: なし (run で取得する)"
+    v = db.get("Version")
+    return (f"trivy DB: v{v if v not in (None, '') else '?'} / 作成 {_ts(db.get('UpdatedAt'))}"
+            f" / 取得 {_ts(db.get('DownloadedAt'))}")
+
+
+def db_report(cfg: dict) -> str:
+    return db_line(version_json(cfg, "trivy")[0])
+
+
 def report(cfg: dict) -> list[tuple[str, str]]:
     check = bool(cfg["tools"].get("check_latest", True))
     out = []
-    for name, repo, args, key in TOOLS:
-        cur, cerr = current(cfg, name, args, key)
+    trivy_json = None
+    for name, repo, key in TOOLS:
+        j, err = version_json(cfg, name)
+        if name == "trivy":
+            trivy_json = j
+        cur, cerr = current(j, err, key)
         new, nerr = latest(repo) if check else (None, "")
         out.append(line(name, cur, cerr, new, nerr, check))
+    out.append(("INFO", db_line(trivy_json)))
     return out

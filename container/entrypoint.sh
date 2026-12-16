@@ -18,7 +18,7 @@ at=${SBOMOPS_RUN_AT:-03:00}
 date -d "today $at" >/dev/null 2>&1 || { echo "SBOMOPS_RUN_AT の書式が不正: $at (例: 03:00)" >&2; exit 2; }
 # 設定とホストのマウントを先に確かめる (間違っていれば翌日まで気づかないため)
 sbomops targets >/dev/null || exit 2
-# syft / trivy の現行と最新の版 (run の開始時にもログに出る)
+# syft / trivy の現行と最新の版、trivy の脆弱性 DB の版 (run の開始時にもログに出る)
 sbomops versions || true
 if [ "${SBOMOPS_RUN_ON_START:-0}" = 1 ]; then
   run_once

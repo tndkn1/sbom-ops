@@ -97,6 +97,7 @@ def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: 
         if not glob.glob(os.path.join(data, "trivy-cache", "db", "*.db")):
             raise
         warnings.append(f"trivy DB を更新できず、前回の DB で照合: {str(e)[:200]}")
+    log.info("tools: %s", versions.db_report(cfg))
     upd = match.db_updated_at(cfg, data)
     if upd:
         age = (now() - parse_iso(upd)).total_seconds()

@@ -18,7 +18,7 @@ sbomops targets      設定から展開したスキャン単位と、次回ス�
 sbomops findings     検出の一覧 (既定: 通知条件を満たす未解消のもの)
 sbomops assess       通知対象を AI (claude / codex) で評価して表示
 sbomops test-notify  テスト通知を送る (--dry-run でペイロードを表示するだけ)
-sbomops versions     syft / trivy の現行の版と最新の版 (GitHub Releases)
+sbomops versions     syft / trivy の現行の版と最新の版 (GitHub Releases)、trivy の脆弱性 DB の版
 """
 
 

@@ -1,6 +1,7 @@
 package sbomops
 
-// syft / trivy の現行の版と、GitHub Releases にある最新の版を調べる (run の開始時と `versions` で表示)。
+// syft / trivy の現行の版と GitHub Releases にある最新の版、trivy の脆弱性 DB の版を調べる
+// (run の開始時と `versions` で表示)。
 
 import (
 	"context"
@@ -8,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -16,34 +18,56 @@ import (
 
 type toolInfo struct {
 	name, repo string
-	args       []string // 版を JSON で出す引数
-	key        string   // その JSON で版が入っているキー
+	key        string // `<tool> version` の JSON で版が入っているキー
 }
 
 var versionTools = []toolInfo{
-	{"syft", "anchore/syft", []string{"version", "-o", "json"}, "version"},
-	{"trivy", "aquasecurity/trivy", []string{"version", "--format", "json"}, "Version"},
+	{"syft", "anchore/syft", "version"},
+	{"trivy", "aquasecurity/trivy", "Version"},
+}
+
+// versionArgs は版を JSON で出す引数。trivy は DB の情報も出すように cache-dir を渡す。
+func versionArgs(cfg *Config, name string) []string {
+	if name == "syft" {
+		return []string{"version", "-o", "json"}
+	}
+	a := []string{"version"}
+	if cfg.DataDir != "" {
+		a = append(a, "--cache-dir", filepath.Join(cfg.DataDir, "trivy-cache"))
+	}
+	return append(a, "--format", "json")
 }
 
 var latestURL = "https://api.github.com/repos/%s/releases/latest"
 
-// currentVersion は (版, 取れなかった理由) を返す。
-func currentVersion(cfg *Config, t toolInfo) (string, string) {
-	exe, err := FindTool(cfg, t.name)
+// versionJSON は (`<tool> version` の JSON, 取れなかった理由) を返す。JSON が nil なら実行できなかった。
+func versionJSON(cfg *Config, name string) (map[string]any, string) {
+	exe, err := FindTool(cfg, name)
 	if err != nil {
-		return "", "見つからない"
+		return nil, "見つからない"
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, exe, t.args...).Output()
+	out, err := exec.CommandContext(ctx, exe, versionArgs(cfg, name)...).Output()
 	var m map[string]any
 	if jerr := json.Unmarshal(out, &m); jerr != nil {
 		if err == nil {
 			err = jerr
 		}
-		return "", "版を読めない: " + truncRunes(err.Error(), 100)
+		return nil, "版を読めない: " + truncRunes(err.Error(), 100)
 	}
-	v, _ := m[t.key].(string)
+	if m == nil {
+		return nil, "版を読めない"
+	}
+	return m, ""
+}
+
+// currentVersion は (版, 取れなかった理由) を返す。
+func currentVersion(j map[string]any, jerr, key string) (string, string) {
+	if j == nil {
+		return "", jerr
+	}
+	v, _ := j[key].(string)
 	if v == "" {
 		return "", "版を読めない"
 	}
@@ -139,12 +163,55 @@ func orQ(s string) string {
 	return s
 }
 
-// VersionReport は syft / trivy それぞれの (水準, 文) を返す。
+// trivyTS は trivy の時刻 (2026-12-15T13:08:55.247745082Z) を分までにする。
+func trivyTS(v any) string {
+	s, _ := v.(string)
+	if s == "" {
+		return "?"
+	}
+	if len(s) >= 16 && s[10] == 'T' {
+		out := s[:10] + " " + s[11:16]
+		if strings.HasSuffix(s, "Z") {
+			out += " UTC"
+		}
+		return out
+	}
+	return s
+}
+
+// dbLine は trivy の脆弱性 DB の版 (スキーマ)・作成日時・取得日時。j は `trivy version` の JSON (nil は実行できない)。
+func dbLine(j map[string]any) string {
+	if j == nil {
+		return "trivy DB: ? (trivy を実行できない)"
+	}
+	db, _ := j["VulnerabilityDB"].(map[string]any)
+	if len(db) == 0 {
+		return "trivy DB: なし (run で取得する)"
+	}
+	v := "?"
+	if x, ok := db["Version"]; ok && x != nil && x != "" {
+		v = fmt.Sprint(x)
+	}
+	return fmt.Sprintf("trivy DB: v%s / 作成 %s / 取得 %s", v, trivyTS(db["UpdatedAt"]), trivyTS(db["DownloadedAt"]))
+}
+
+// dbReport は今の trivy の脆弱性 DB の表示。
+func dbReport(cfg *Config) string {
+	j, _ := versionJSON(cfg, "trivy")
+	return dbLine(j)
+}
+
+// VersionReport は syft / trivy それぞれと trivy の脆弱性 DB の (水準, 文) を返す。
 func VersionReport(cfg *Config) [][2]string {
 	check := bool(cfg.Tools.CheckLatest)
 	var out [][2]string
+	var trivyJSON map[string]any
 	for _, t := range versionTools {
-		cur, cerr := currentVersion(cfg, t)
+		j, jerr := versionJSON(cfg, t.name)
+		if t.name == "trivy" {
+			trivyJSON = j
+		}
+		cur, cerr := currentVersion(j, jerr, t.key)
 		var nv, nerr string
 		if check {
 			nv, nerr = latestVersion(t.repo)
@@ -152,7 +219,7 @@ func VersionReport(cfg *Config) [][2]string {
 		lv, msg := versionLine(t.name, cur, cerr, nv, nerr, check)
 		out = append(out, [2]string{lv, msg})
 	}
-	return out
+	return append(out, [2]string{"INFO", dbLine(trivyJSON)})
 }
 
 // logVersions は syft / trivy の現行と最新の版をログに出す。

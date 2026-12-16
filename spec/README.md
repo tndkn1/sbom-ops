@@ -10,7 +10,7 @@ sbomops には Python 版 (`sbomops/`) と Go 版 (`go/`) の 2 つの実装が�
 | `cases/util.json` | 期間・サイズの解析、表示、glob、除外パス | | |
 | `cases/policy.json` | 通知条件・再通知・並び順・ノイズ/受容の分類 | | |
 | `cases/config.json` | 設定の検証 (YAML 1.1 の真偽値を含む) | | |
-| `cases/versions.json` | syft / trivy の版の比較と、表示する文 (`run` のログ・`versions`) | | |
+| `cases/versions.json` | syft / trivy の版の比較、表示する文、trivy の脆弱性 DB の表示 (`run` のログ・`versions`) | | |
 | `cases/normalize/*.json` | trivy の結果 → 検出レコード (`want` は生成) | | |
 | `cases/slack/*.json` | 通知内容 → Slack のペイロード (`want` は生成) | | |
 | `scenarios/*.json` | 偽の syft / trivy (`fake/`) で日次の流れを通す | | |
