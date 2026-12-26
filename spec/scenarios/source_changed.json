@@ -1,0 +1,21 @@
+{
+  "_doc": "同じ ID でも生成元の異なる SBOM を使わず、周期内でも再作成する",
+  "dirs": ["hostroot/g/app_x"],
+  "config": {"host_root": "{dir}/hostroot", "targets": [
+    {"id": "app", "type": "dir", "path_glob": "/g/*", "every": "7d"}
+  ]},
+  "steps": [
+    {"set_version": "1.0"},
+    {"run": {}, "expect": {"rc": 0, "sent": true, "items": [["CVE-2099-0001", "new"]]}},
+    {"rename": ["hostroot/g/app_x", "hostroot/g/app:x"]},
+    {"set_version": "1.1"},
+    {"run": {"no_scan": true}, "expect": {"sent": true, "resolved": [], "warnings_contain": ["生成元"],
+      "timings": [{"unit": "app:g_app_x", "syft": null, "syft_skip": "--no-scan", "trivy": null}]}},
+    {"fail": ["syft"]},
+    {"run": {}, "expect": {"sent": true, "resolved": [], "warnings_contain": ["生成元"],
+      "timings": [{"unit": "app:g_app_x", "syft": "failed", "trivy": null}]}},
+    {"fail": []},
+    {"run": {}, "expect": {"sent": true, "resolved": ["CVE-2099-0001"],
+      "timings": [{"unit": "app:g_app_x", "syft": "ok", "trivy": "ok"}]}}
+  ]
+}

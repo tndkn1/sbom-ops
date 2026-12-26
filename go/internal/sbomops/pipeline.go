@@ -113,7 +113,8 @@ func scanPhase(cfg *Config, st *Store, units []Unit, only map[string]bool, force
 		path, r, err := ScanUnit(cfg, u, data)
 		if err == nil {
 			tm.get(u.ID).Syft = newStep(t0, nowEpoch(), true)
-			err = st.UpsertUnit(u.ID, map[string]any{"sbom_path": path, "digest": u.Digest, "last_scan_ts": nowEpoch(),
+			err = st.UpsertUnit(u.ID, map[string]any{"sbom_path": path, "digest": u.Digest,
+				"source": u.Source, "type": u.Type, "root": u.Root, "grp": u.Group, "last_scan_ts": nowEpoch(),
 				"last_scan_status": "ok", "last_scan_error": nil, "last_scan_sec": r.Elapsed, "last_scan_rss": r.PeakRSS})
 			if err != nil {
 				return err
@@ -192,6 +193,11 @@ func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bo
 			*skipped = append(*skipped, Skip{u.ID, "SBOM がないため照合せず"})
 			continue
 		}
+		if !sameSource(u, s) {
+			*warnings = append(*warnings, "SBOM の生成元が異なるため照合せず: "+u.ID)
+			*skipped = append(*skipped, Skip{u.ID, "SBOM の生成元が異なる"})
+			continue
+		}
 		t0 := nowEpoch()
 		out, err := MatchUnit(cfg, u.ID, s.SbomPath, data, day)
 		var recs []*Finding
@@ -226,8 +232,7 @@ func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bo
 				return nil, nil, err
 			}
 		}
-		if err := st.UpsertUnit(u.ID, map[string]any{"grp": u.Group, "type": u.Type, "source": u.Source,
-			"root": u.Root, "every": u.Every, "last_match_ts": nowEpoch(), "last_match_status": "ok"}); err != nil {
+		if err := st.UpsertUnit(u.ID, map[string]any{"every": u.Every, "last_match_ts": nowEpoch(), "last_match_status": "ok"}); err != nil {
 			return nil, nil, err
 		}
 		matched[u.ID] = true

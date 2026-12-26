@@ -226,6 +226,11 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 	return valid, failed
 }
 
+// 単位 ID は別のパスにも割り当てられるため、保存済み SBOM の生成元を確認する。
+func sameSource(u Unit, st *UnitState) bool {
+	return st.Source == u.Source && st.Type == u.Type && st.Digest == u.Digest
+}
+
 // Due は作り直しが必要な単位を、期限切れの長いものから並べて返す。
 func Due(units []Unit, state map[string]*UnitState, nowTS float64, force bool) []Unit {
 	type sc struct {
@@ -243,7 +248,7 @@ func Due(units []Unit, state map[string]*UnitState, nowTS float64, force bool) [
 			scored = append(scored, sc{math.Inf(1), u})
 			continue
 		}
-		if u.Digest != "" && st.Digest != u.Digest {
+		if !sameSource(u, st) {
 			scored = append(scored, sc{math.Inf(1), u})
 			continue
 		}

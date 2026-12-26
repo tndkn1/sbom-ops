@@ -296,6 +296,9 @@ class ScenarioSpecTest(unittest.TestCase):
                     elif "fail" in step:
                         with open(os.path.join(state, "fail"), "w") as f:
                             f.write(" ".join(step["fail"]))
+                    elif "rename" in step:
+                        src, dst = step["rename"]
+                        os.rename(os.path.join(d, src), os.path.join(d, dst))
                     elif "mkdir" in step:
                         for x in step["mkdir"]:
                             os.makedirs(os.path.join(d, x))

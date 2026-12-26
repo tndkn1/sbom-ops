@@ -146,6 +146,12 @@ def _flag_ex(ex: list[str]) -> list[str]:
     return out
 
 
+def same_source(u: Unit, state: dict) -> bool:
+    """保存済み SBOM の生成元を確認する。単位 ID は別のパスにも割り当てられる。"""
+    return (state.get("source") == u.source and state.get("type") == u.type
+            and (state.get("digest") or "") == u.digest)
+
+
 def due(units: list[Unit], state: dict[str, dict], now_ts: float, force: bool = False) -> list[Unit]:
     """作り直しが必要な単位を、期限切れの長いものから並べて返す"""
     scored = []
@@ -155,7 +161,7 @@ def due(units: list[Unit], state: dict[str, dict], now_ts: float, force: bool = 
         if force or not last or not st.get("sbom_path") or not os.path.exists(st["sbom_path"]):
             scored.append((float("inf"), u))
             continue
-        if u.digest and st.get("digest") != u.digest:
+        if not same_source(u, st):
             scored.append((float("inf"), u))
             continue
         # 毎日同じ時刻に動かすので、周期の 1 時間手前を過ぎていれば対象にする

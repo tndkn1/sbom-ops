@@ -794,6 +794,11 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 			os.WriteFile(cfg.Notify.SuppressFile, []byte(step["write_accepted"].(string)), 0o644)
 		case step["fail"] != nil:
 			os.WriteFile(filepath.Join(state, "fail"), []byte(strings.Join(strList(step["fail"]), " ")), 0o644)
+		case step["rename"] != nil:
+			names := strList(step["rename"])
+			if err := os.Rename(filepath.Join(d, names[0]), filepath.Join(d, names[1])); err != nil {
+				t.Fatal(err)
+			}
 		case step["mkdir"] != nil:
 			for _, x := range step["mkdir"].([]any) {
 				os.MkdirAll(filepath.Join(d, x.(string)), 0o755)
