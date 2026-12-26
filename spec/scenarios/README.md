@@ -10,13 +10,16 @@ Python 版は `tests/test_spec.py`、Go 版は `go/internal/sbomops/spec_test.go
   - `{"set_version": "1.0"}` 偽 syft が SBOM に書く example パッケージの版 (1.0 なら脆弱、1.1 なら解消)
   - `{"write_accepted": "..."}` 受容リスト (`notify.suppress_file`) を書く
   - `{"mkdir": ["g/one", ...]}` 一時ディレクトリの下にディレクトリを作る
+  - `{"fail": ["syft", "trivy-db", "trivy-match"]}` 以後の偽ツールを失敗させる (`[]` で戻す)。標準エラーに秘密に見える文 (`DUMMY...`) を出す
   - `{"age_notifications": N}` 通知済みの検出を N 日前に通知したことにする
   - `{"run": {"force": bool, "no_scan": bool}, "expect": {...}}`
     - `rc` 終了コード / `sent` 通知を送ったか
     - `items` 通知した [vuln_id, new|remind] (順序どおり) / `resolved` 解消として報告した vuln_id
     - `skipped` 調査対象外 [名前, 理由] のうち含まれるべきもの / `skipped_exact` 調査対象外の全体
-    - `warnings_contain` 警告に含まれるべき文字列
+    - `warnings_contain` 警告に含まれるべき文字列 / `warnings` 警告の全体
+    - `failed` ジョブ失敗の文
     - `host` 通知のホスト名 / `locations` 通知した検出の場所 (items と同じ順)
     - `meta` 状態 DB の meta の値 (`{"os_fingerprint": "..."}`)。`"!?-?"` は「?-? でない」
     - `timings` 対象ごとの {unit, syft: ok|failed|null, syft_skip_prefix, trivy: ok|failed|null}。`[]` は載せないこと
     - `versions` 通知に載せた版の全体。sbomops 自身の行は実装ごとに違うので `sbomops: *` と書く。`[]` は載せないこと
+- どのシナリオでも、Slack のペイロードに `DUMMY` が含まれないことを確かめる (エラーの詳細を通知に載せない)

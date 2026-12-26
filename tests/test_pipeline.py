@@ -134,6 +134,18 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual([x.split(":")[0] for x in v], ["sbomops", "syft", "trivy", "trivy DB"])
         self.assertEqual(v[-1], "trivy DB: 更新後")
 
+    def test_unexpected_error_detail_only_in_log(self):
+        cfg = self.cfg()
+        self.set_version("1.0")
+        with mock.patch("sbomops.pipeline.build_report",
+                        side_effect=ValueError("https://u:DUMMYTOKEN@h/ /home/DUMMYUSER")), \
+                self.assertLogs("sbomops", "ERROR") as logs:
+            self.assertEqual(pipeline.run(cfg), 2)
+        self.assertEqual(self.sent[-1].failed, "予期しないエラーで中断した (詳細はログ)")
+        text = "\n".join(logs.output)
+        self.assertIn("/home/DUMMYUSER", text)   # 原因を追えるよう、ログには残す
+        self.assertNotIn("DUMMYTOKEN", text)
+
     def test_timings_can_be_disabled(self):
         cfg = self.cfg(report_timings=False, report_skipped=False)
         self.set_version("1.0")

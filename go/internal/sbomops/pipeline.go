@@ -58,6 +58,14 @@ func sp(s string) *string { return &s }
 
 func errText(err error, n int) string { return truncRunes(err.Error(), n) }
 
+// seeLog は通知の文の末尾に付ける。通知にはエラーの詳細を載せない (docs/adr/0009)。
+const seeLog = " (詳細はログ)"
+
+// runError は run を続けられない理由。文をそのまま通知に載せるので、外から来た文 (エラー・コマンドの出力) を含めない。
+type runError string
+
+func (e runError) Error() string { return string(e) }
+
 func scanPhase(cfg *Config, st *Store, units []Unit, only map[string]bool, force bool, warnings *[]string,
 	tm *timingMap, skipped *[]Skip) error {
 	data := cfg.DataDir
@@ -112,13 +120,13 @@ func scanPhase(cfg *Config, st *Store, units []Unit, only map[string]bool, force
 			}
 			continue
 		}
-		logError("scan %s 失敗: %v", u.ID, err)
+		logError("scan %s 失敗: %s", u.ID, stripURLs(err.Error()))
 		tm.get(u.ID).Syft = newStep(t0, nowEpoch(), false)
 		if e := st.UpsertUnit(u.ID, map[string]any{"last_scan_status": "failed",
 			"last_scan_error": errText(err, 500)}); e != nil {
 			return e
 		}
-		*warnings = append(*warnings, fmt.Sprintf("スキャン失敗: %s: %s", u.ID, errText(err, 200)))
+		*warnings = append(*warnings, "スキャン失敗: "+u.ID+seeLog)
 	}
 	if len(deferred) > 0 {
 		logWarn("scan_budget を超えたため次回に回す: %s", strings.Join(deferred, ", "))
@@ -137,10 +145,11 @@ func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bo
 	day string, tm *timingMap, skipped *[]Skip, vers *runVersions) ([]string, map[string]bool, error) {
 	data := cfg.DataDir
 	if err := UpdateTrivyDB(cfg, data); err != nil {
+		logError("trivy DB を更新できない: %s", stripURLs(err.Error()))
 		if dbs, _ := filepath.Glob(filepath.Join(data, "trivy-cache", "db", "*.db")); len(dbs) == 0 {
-			return nil, nil, err
+			return nil, nil, runError("trivy DB を取得できず、前回の DB もない" + seeLog)
 		}
-		*warnings = append(*warnings, "trivy DB を更新できず、前回の DB で照合: "+errText(err, 200))
+		*warnings = append(*warnings, "trivy DB を更新できず、前回の DB で照合"+seeLog)
 	}
 	vers.db = dbReport(cfg) // 更新後の版
 	logInfo("tools: %s", vers.db)
@@ -193,9 +202,9 @@ func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bo
 			tm.get(u.ID).Trivy = newStep(t0, nowEpoch(), false)
 		}
 		if err != nil {
-			logError("match %s 失敗: %v", u.ID, err)
+			logError("match %s 失敗: %s", u.ID, stripURLs(err.Error()))
 			st.UpsertUnit(u.ID, map[string]any{"last_match_status": "failed"})
-			*warnings = append(*warnings, fmt.Sprintf("照合失敗: %s: %s", u.ID, errText(err, 200)))
+			*warnings = append(*warnings, "照合失敗: "+u.ID+seeLog)
 			continue
 		}
 		for _, r := range recs {
@@ -458,10 +467,15 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 	var vers runVersions
 
 	fail := func(e error) (int, error) {
-		logError("run 失敗: %v", e)
+		logError("run 失敗: %s", stripURLs(e.Error()))
 		st.FinishRun(rid, ISO(Now()), "failed", map[string]string{"error": e.Error()})
 		if !o.NoNotify {
-			rp := &Report{Host: cfg.HostLabel, Date: day, Failed: truncRunes(e.Error(), 300), Warnings: warnings}
+			failed := "予期しないエラーで中断した" + seeLog
+			var re runError
+			if errors.As(e, &re) {
+				failed = string(re)
+			}
+			rp := &Report{Host: cfg.HostLabel, Date: day, Failed: failed, Warnings: warnings}
 			attachRunInfo(cfg, rp, nil, tm, skipped, vers)
 			sendReport(cfg, st, rp, o.DryRun)
 		}
@@ -480,7 +494,7 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 	}
 	units, failedGroups := ExpandTargets(cfg, true, &skipped)
 	if len(units) == 0 {
-		return fail(errors.New("スキャン対象がない (targets を設定してください)"))
+		return fail(runError("スキャン対象がない (targets を設定してください)"))
 	}
 	if !o.NoScan {
 		if err := scanPhase(cfg, st, units, o.Only, force, &warnings, tm, &skipped); err != nil {
@@ -512,8 +526,8 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 			rows[i] = it.Row
 		}
 		if a, err := RunAssess(cfg, st, rows, -1); err != nil {
-			logError("assess 失敗: %v", err)
-			rp.Warnings = append(rp.Warnings, "AI 評価に失敗: "+errText(err, 200))
+			logError("assess 失敗: %s", stripURLs(err.Error()))
+			rp.Warnings = append(rp.Warnings, "AI 評価に失敗"+seeLog)
 		} else {
 			rp.Assess = a
 		}

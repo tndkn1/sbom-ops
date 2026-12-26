@@ -186,8 +186,8 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 			}
 			imgs, err := RunningImages(rt)
 			if err != nil {
-				logWarn("-- %s: %v", t.ID, err)
-				skip(t.ID, "稼働中イメージを取得できない: "+truncRunes(err.Error(), 100))
+				logWarn("-- %s: %s", t.ID, stripURLs(err.Error()))
+				skip(t.ID, "稼働中イメージを取得できない"+seeLog)
 				failed[t.ID] = true
 				continue
 			}

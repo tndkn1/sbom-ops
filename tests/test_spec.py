@@ -284,6 +284,9 @@ class ScenarioSpecTest(unittest.TestCase):
                     elif "write_accepted" in step:
                         with open(user["notify"]["suppress_file"], "w", encoding="utf-8") as f:
                             f.write(step["write_accepted"])
+                    elif "fail" in step:
+                        with open(os.path.join(state, "fail"), "w") as f:
+                            f.write(" ".join(step["fail"]))
                     elif "mkdir" in step:
                         for x in step["mkdir"]:
                             os.makedirs(os.path.join(d, x))
@@ -318,6 +321,12 @@ class ScenarioSpecTest(unittest.TestCase):
         if not sent:
             return
         rp = sent[-1]
+        payload = json.dumps(SlackNotifier({}, dict(config.DEFAULTS["notify"]["policy"])).render(rp), ensure_ascii=False)
+        self.assertNotIn("DUMMY", payload, ctx)   # エラーの詳細を載せない
+        if "warnings" in e:
+            self.assertEqual(rp.warnings, e["warnings"], ctx)
+        if "failed" in e:
+            self.assertEqual(rp.failed, e["failed"], ctx)
         if "items" in e:
             self.assertEqual([[r["vuln_id"], k] for r, k in rp.items], e["items"], ctx)
         if "host" in e:

@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+# テスト用の偽 docker。常に失敗し、秘密に見える文を標準エラーに出す (通知に載らないことの確認)。
+import sys
+sys.exit("Cannot connect to https://u:DUMMYTOKEN@registry.example/ from /home/DUMMYUSER")

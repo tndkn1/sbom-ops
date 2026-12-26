@@ -1,0 +1,8 @@
+{
+  "steps": [
+    {"set_version": "1.0"},
+    {"fail": ["trivy-db"]},
+    {"run": {}, "expect": {"rc": 2, "sent": true, "items": [], "warnings": [],
+                           "failed": "trivy DB を取得できず、前回の DB もない (詳細はログ)"}}
+  ]
+}

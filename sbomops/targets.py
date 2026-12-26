@@ -7,7 +7,7 @@ import os
 from dataclasses import dataclass, field
 
 from . import host
-from .util import parse_duration, parse_size, safe_name, log
+from .util import parse_duration, parse_size, safe_name, strip_urls, log
 
 
 @dataclass
@@ -113,8 +113,8 @@ def expand(cfg: dict, with_images: bool = True,
             try:
                 imgs = host.running_images(rt)
             except Exception as e:  # noqa: BLE001
-                log.warning("-- %s: %s", t["id"], e)
-                skipped.append((t["id"], f"稼働中イメージを取得できない: {str(e)[:100]}"))
+                log.warning("-- %s: %s", t["id"], strip_urls(str(e)))
+                skipped.append((t["id"], "稼働中イメージを取得できない (詳細はログ)"))
                 failed.add(t["id"])
                 continue
             for img, iid in imgs:

@@ -761,6 +761,8 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 			os.WriteFile(filepath.Join(state, "version"), []byte(step["set_version"].(string)), 0o644)
 		case step["write_accepted"] != nil:
 			os.WriteFile(cfg.Notify.SuppressFile, []byte(step["write_accepted"].(string)), 0o644)
+		case step["fail"] != nil:
+			os.WriteFile(filepath.Join(state, "fail"), []byte(strings.Join(strList(step["fail"]), " ")), 0o644)
 		case step["mkdir"] != nil:
 			for _, x := range step["mkdir"].([]any) {
 				os.MkdirAll(filepath.Join(d, x.(string)), 0o755)
@@ -827,6 +829,25 @@ func checkExpect(t *testing.T, ctx string, e map[string]any, rc int, sent []*Rep
 		return
 	}
 	rp := sent[len(sent)-1]
+	payload, err := json.Marshal((&SlackNotifier{Policy: defaultPolicy(t, nil)}).Render(rp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(payload), "DUMMY") { // エラーの詳細を載せない
+		t.Errorf("%s: payload = %s", ctx, payload)
+	}
+	if v, ok := e["warnings"]; ok {
+		got := []any{}
+		for _, w := range rp.Warnings {
+			got = append(got, w)
+		}
+		if !reflect.DeepEqual(got, v) {
+			t.Errorf("%s: warnings = %q; want %q", ctx, got, v)
+		}
+	}
+	if v, ok := e["failed"]; ok && rp.Failed != v {
+		t.Errorf("%s: failed = %q; want %q", ctx, rp.Failed, v)
+	}
 	if v, ok := e["items"]; ok {
 		got := []any{}
 		for _, it := range rp.Items {

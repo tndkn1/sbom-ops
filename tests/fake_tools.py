@@ -17,7 +17,7 @@ def make(dirpath: str) -> tuple[str, str]:
     """spec/fake の偽ツールを、今の Python を使うように書き換えて dirpath に置く"""
     os.makedirs(dirpath, exist_ok=True)
     paths = []
-    for name in ("syft", "trivy"):
+    for name in ("syft", "trivy", "docker"):
         with open(os.path.join(FAKE_DIR, name)) as f:
             body = f.read().split("\n", 1)[1]
         p = os.path.join(dirpath, name)
