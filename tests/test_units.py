@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import datetime as dt
+import http.server
 import os
 import sys
 import tempfile
+import threading
 import time
+import traceback
 import unittest
 from unittest import mock
 
@@ -214,6 +217,36 @@ class SlackTest(unittest.TestCase):
         self.assertIn("`off` 無効 (enabled: false)", text)
         self.assertRegex(text, r"`os`  syft \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d \(75s\) / :x: trivy .*\(3s\)")
         self.assertIn("`opt`  syft 周期内 (前回 11/20) / trivy 未実行", text)
+
+    def test_webhook_url_not_in_error(self):
+        """送信の失敗はログに出るので、Webhook の URL (秘密) を例外の文に含めない"""
+        path = "/services/T0/B0/DUMMYTOKEN"
+
+        class Echo(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(f"no route: {self.path}".encode())
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Echo)
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        n = SlackNotifier({"webhook_env": "TEST_WEBHOOK"}, dict(config.DEFAULTS["notify"]["policy"]))
+        for url, want in ((f"http://127.0.0.1:1{path}", "refused"),            # つながらない
+                          (f"hooks.example{path}", "unknown url type"),        # スキームがない
+                          (f"http://127.0.0.1:1{path} x", "control characters"),  # 空白が混じっている
+                          (f"http://127.0.0.1:{srv.server_port}{path}", "Slack 応答: 200 no route")):
+            with self.subTest(url=url), mock.patch.dict(os.environ, {"TEST_WEBHOOK": url}):
+                with self.assertRaises(Exception) as cm:
+                    n.send(Report(host="h", date="2026-01-01"))
+                text = "".join(traceback.format_exception(None, cm.exception, cm.exception.__traceback__))   # log.exception でも出ないこと
+                self.assertIn(want, text)
+                self.assertNotIn("DUMMYTOKEN", text)
 
 
 if __name__ == "__main__":

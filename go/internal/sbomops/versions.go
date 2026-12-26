@@ -33,11 +33,6 @@ var versionTools = []toolInfo{
 	{"trivy", "aquasecurity/trivy", "Version"},
 }
 
-var urlRe = regexp.MustCompile(`://[^ \t\r\n]+`)
-
-// stripURLs は URL の :// より後ろを伏せる (認証情報やトークンを含むことがある)。
-func stripURLs(s string) string { return urlRe.ReplaceAllString(s, "://***") }
-
 // logVersionDetail は失敗の詳細をログにだけ残す。戻り値の理由は通知に載るので、URL や実行パスを含めない。
 func logVersionDetail(what string, err error) {
 	logInfo("tools: %s: %s", what, truncRunes(stripURLs(err.Error()), 200))

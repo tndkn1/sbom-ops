@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -325,6 +327,28 @@ func TestErrorDetailNotInSlack(t *testing.T) {
 	text := logs.String()
 	if strings.Contains(text, "DUMMYTOKEN") || !strings.Contains(text, "http://***") || !strings.Contains(text, "DUMMYPATH") {
 		t.Errorf("log = %s", text)
+	}
+}
+
+// 送信の失敗はログに出るので、Webhook の URL (秘密) をエラーの文に含めない。
+func TestWebhookURLNotInError(t *testing.T) {
+	const path = "/services/T0/B0/DUMMYTOKEN"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "no route: %s", r.URL.Path)
+	}))
+	defer srv.Close()
+	n := &SlackNotifier{Cfg: SlackCfg{WebhookEnv: "TEST_WEBHOOK"}, Policy: defaultPolicy(t, nil)}
+	for _, x := range [][2]string{
+		{"http://127.0.0.1:1" + path, "refused"},                    // つながらない
+		{"hooks.example" + path, "unsupported protocol scheme"},     // スキームがない
+		{"http://127.0.0.1:1" + path + "\x7f", "control character"}, // 制御文字が混じっている
+		{srv.URL + path, "Slack 応答: 200 no route"},
+	} {
+		t.Setenv("TEST_WEBHOOK", x[0])
+		err := n.Send(&Report{Host: "h", Date: "2026-01-01"}, false)
+		if err == nil || !strings.Contains(err.Error(), x[1]) || strings.Contains(err.Error(), "DUMMYTOKEN") {
+			t.Errorf("Send(%q) = %v; want %q", x[0], err, x[1])
+		}
 	}
 }
 

@@ -7,7 +7,7 @@ import re
 import time
 import urllib.request
 
-from ..util import fmt_duration
+from ..util import fmt_duration, hide_url
 from .base import Notifier, Report
 
 SEV_ICON = {"CRITICAL": ":red_circle:", "HIGH": ":large_orange_circle:", "MEDIUM": ":large_yellow_circle:",
@@ -199,9 +199,13 @@ class SlackNotifier(Notifier):
         url = os.environ.get(self.cfg.get("webhook_env") or "SLACK_WEBHOOK_URL")
         if not url:
             raise RuntimeError(f"Slack の Webhook URL がない (環境変数 {self.cfg.get('webhook_env')})")
-        req = urllib.request.Request(url, data=json.dumps(payload).encode(),
-                                     headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=int(self.cfg.get("timeout", 20))) as r:
-            body = r.read().decode(errors="replace")
-            if r.status != 200 or body.strip() not in ("ok", ""):
-                raise RuntimeError(f"Slack 応答: {r.status} {body[:200]}")
+        # 例外の文はログに出る。Webhook の URL は秘密なので、元の例外ごと外す (from None)
+        try:
+            req = urllib.request.Request(url, data=json.dumps(payload).encode(),
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=int(self.cfg.get("timeout", 20))) as r:
+                status, body = r.status, r.read().decode(errors="replace")
+        except Exception as e:  # noqa: BLE001
+            raise RuntimeError(f"Slack に送れない: {hide_url(str(e), url)}") from None
+        if status != 200 or body.strip() not in ("ok", ""):
+            raise RuntimeError(f"Slack 応答: {status} {hide_url(body, url)[:200]}")

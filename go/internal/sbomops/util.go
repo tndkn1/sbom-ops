@@ -53,6 +53,31 @@ func logInfo(format string, a ...any)  { logf("INFO", format, a...) }
 func logWarn(format string, a ...any)  { logf("WARNING", format, a...) }
 func logError(format string, a ...any) { logf("ERROR", format, a...) }
 
+// ---------------------------------------------------------------- 秘密を伏せる
+
+var urlRe = regexp.MustCompile(`://[^ \t\r\n]+`)
+
+// stripURLs は URL の :// より後ろを伏せる (認証情報やトークンを含むことがある)。
+func stripURLs(s string) string { return urlRe.ReplaceAllString(s, "://***") }
+
+// hideURL は s から秘密の url を伏せる。スキームのない形やパスだけの形も伏せる。
+func hideURL(s, url string) string {
+	tail := url
+	if _, t, ok := strings.Cut(url, "://"); ok {
+		tail = t
+	}
+	path := ""
+	if i := strings.Index(tail, "/"); i >= 0 {
+		path = tail[i:]
+	}
+	for _, x := range []string{url, tail, path} {
+		if len(x) > 1 {
+			s = strings.ReplaceAll(s, x, "***")
+		}
+	}
+	return stripURLs(s)
+}
+
 // ---------------------------------------------------------------- 期間・サイズ
 
 var (
