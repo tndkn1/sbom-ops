@@ -137,6 +137,25 @@ func TestSpecUtil(t *testing.T) {
 			t.Errorf("fnmatch(%q, %q) = %v", x[0], x[1], got)
 		}
 	}
+	for _, x := range c["glob"] {
+		var dirs, want []string
+		fromMap(t, x[0], &dirs)
+		fromMap(t, x[2], &want)
+		d := t.TempDir()
+		for _, n := range dirs {
+			if err := os.MkdirAll(filepath.Join(d, n), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := []string{}
+		for _, p := range pyGlob(d + "/" + x[1].(string)) {
+			got = append(got, strings.TrimPrefix(p, d+"/"))
+		}
+		sort.Strings(got)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("pyGlob(%q) = %q; want %q", x[1], got, want)
+		}
+	}
 	for _, x := range c["excludes"] {
 		var pats, want []string
 		fromMap(t, x[1], &pats)

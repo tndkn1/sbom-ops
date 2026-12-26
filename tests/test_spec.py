@@ -68,6 +68,14 @@ class UtilSpecTest(unittest.TestCase):
         for root, pats, want in self.c["excludes"]:
             self.assertEqual(targets._excludes(root, pats), want)
 
+    def test_glob(self):
+        for dirs, pat, want in self.c["glob"]:
+            with self.subTest(pat=pat), tempfile.TemporaryDirectory() as d:
+                for x in dirs:
+                    os.makedirs(os.path.join(d, x))
+                got = sorted(os.path.relpath(p, d) for p in glob.glob(os.path.join(d, pat)))
+                self.assertEqual(got, want)
+
 
 class VersionsSpecTest(unittest.TestCase):
     c = load("cases/versions.json")

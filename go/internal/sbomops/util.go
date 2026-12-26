@@ -401,9 +401,58 @@ func fnmatchTranslate(pat string) string {
 	return b.String()
 }
 
-// pyGlob は Python の glob.glob と同じく、パターンの要素が . で始まらない限り隠しファイルを返さない。
+// goPattern は Python の glob のパターン (/ で区切った 1 要素) を、同じ意味の filepath.Match のパターンにする。
+// Python では否定は [!...] だけで、^ と \ は文字そのもの。閉じていない [ も文字として扱う。
+func goPattern(pat string) string {
+	var b strings.Builder
+	rs := []rune(pat)
+	lit := func(c rune) { b.WriteRune('\\'); b.WriteRune(c) }
+	for i := 0; i < len(rs); i++ {
+		switch rs[i] {
+		case '\\':
+			lit('\\')
+		case '[':
+			start := i + 1
+			neg := start < len(rs) && rs[start] == '!'
+			if neg {
+				start++
+			}
+			end := start + 1 // 先頭の ] は文字そのもの
+			for end < len(rs) && rs[end] != ']' {
+				end++
+			}
+			if end >= len(rs) {
+				lit('[')
+				continue
+			}
+			b.WriteByte('[')
+			if neg {
+				b.WriteByte('^')
+			}
+			for k := start; k < end; k++ {
+				lit(rs[k])
+				if k+2 < end && rs[k+1] == '-' {
+					b.WriteByte('-')
+					lit(rs[k+2])
+					k += 2
+				}
+			}
+			b.WriteByte(']')
+			i = end
+		default:
+			b.WriteRune(rs[i])
+		}
+	}
+	return b.String()
+}
+
+// pyGlob は Python の glob.glob と同じ。パターンの要素が . で始まらない限り隠しファイルを返さない。
 func pyGlob(pattern string) []string {
-	ms, err := filepath.Glob(pattern)
+	gp := strings.Split(pattern, "/")
+	for i, p := range gp {
+		gp[i] = goPattern(p)
+	}
+	ms, err := filepath.Glob(strings.Join(gp, "/"))
 	if err != nil {
 		return nil
 	}
