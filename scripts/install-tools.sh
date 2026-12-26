@@ -6,7 +6,7 @@
 # 必要なもの: curl, tar, sha256sum (Ubuntu / RHEL どちらも標準で入っている)
 set -euo pipefail
 
-SYFT_VERSION="${SYFT_VERSION:-1.57.2}"
+SYFT_VERSION="${SYFT_VERSION:-1.58.0}"
 TRIVY_VERSION="${TRIVY_VERSION:-0.77.0}"
 DEST="${1:-/opt/sbomops/bin}"
 
