@@ -33,6 +33,16 @@ var versionTools = []toolInfo{
 	{"trivy", "aquasecurity/trivy", "Version"},
 }
 
+var urlRe = regexp.MustCompile(`://[^ \t\r\n]+`)
+
+// stripURLs は URL の :// より後ろを伏せる (認証情報やトークンを含むことがある)。
+func stripURLs(s string) string { return urlRe.ReplaceAllString(s, "://***") }
+
+// logVersionDetail は失敗の詳細をログにだけ残す。戻り値の理由は通知に載るので、URL や実行パスを含めない。
+func logVersionDetail(what string, err error) {
+	logInfo("tools: %s: %s", what, truncRunes(stripURLs(err.Error()), 200))
+}
+
 // versionArgs は版を JSON で出す引数。trivy は DB の情報も出すように cache-dir を渡す。
 func versionArgs(cfg *Config, name string) []string {
 	if name == "syft" {
@@ -61,7 +71,8 @@ func versionJSON(cfg *Config, name string) (map[string]any, string) {
 		if err == nil {
 			err = jerr
 		}
-		return nil, "版を読めない: " + truncRunes(err.Error(), 100)
+		logVersionDetail(name+" の版を読めない", err)
+		return nil, "版を読めない"
 	}
 	if m == nil {
 		return nil, "版を読めない"
@@ -107,7 +118,8 @@ func latestVersion(repo string) (string, string) {
 		return r.TagName, nil
 	}()
 	if err != nil {
-		return "", "取得できない: " + truncRunes(err.Error(), 100)
+		logVersionDetail(repo+" の最新の版を取得できない", err)
+		return "", "取得できない"
 	}
 	if tag == "" {
 		return "", "取得できない"

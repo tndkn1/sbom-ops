@@ -10,6 +10,7 @@ import urllib.request
 
 from . import __version__
 from .scan import find_tool
+from .util import log
 
 UA = "sbomops/1.0"
 # (名前, GitHub のリポジトリ, その JSON で版が入っているキー)
@@ -18,6 +19,16 @@ TOOLS = [
     ("trivy", "aquasecurity/trivy", "Version"),
 ]
 LATEST_URL = "https://api.github.com/repos/{repo}/releases/latest"
+
+
+def strip_urls(s: str) -> str:
+    """URL の :// より後ろを伏せる (認証情報やトークンを含むことがある)"""
+    return re.sub(r"://[^ \t\r\n]+", "://***", s)
+
+
+def _log_detail(what: str, e: Exception) -> None:
+    """失敗の詳細はログにだけ残す。戻り値の理由は通知に載るので、URL や実行パスを含めない"""
+    log.info("tools: %s: %s", what, strip_urls(str(e))[:200])
 
 
 def _args(cfg: dict, name: str) -> list[str]:
@@ -40,7 +51,8 @@ def version_json(cfg: dict, name: str) -> tuple[dict | None, str]:
         r = subprocess.run([exe, *_args(cfg, name)], capture_output=True, text=True, timeout=60)
         j = json.loads(r.stdout)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
-        return None, f"版を読めない: {str(e)[:100]}"
+        _log_detail(f"{name} の版を読めない", e)
+        return None, "版を読めない"
     if not isinstance(j, dict):
         return None, "版を読めない"
     return j, ""
@@ -64,7 +76,8 @@ def latest(repo: str) -> tuple[str | None, str]:
         with urllib.request.urlopen(req, timeout=15) as r:
             tag = json.load(r).get("tag_name")
     except Exception as e:  # noqa: BLE001
-        return None, f"取得できない: {str(e)[:100]}"
+        _log_detail(f"{repo} の最新の版を取得できない", e)
+        return None, "取得できない"
     if not tag or not isinstance(tag, str):
         return None, "取得できない"
     return tag.removeprefix("v"), ""

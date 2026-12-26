@@ -7,7 +7,7 @@
   "line": [
     {"args": ["syft", "1.57.2", "", "1.57.2", "", true], "want": ["INFO", "syft: 現行 1.57.2 / 最新 1.57.2"]},
     {"args": ["trivy", "0.76.2", "", "0.77.0", "", true], "want": ["WARNING", "trivy: 現行 0.76.2 / 最新 0.77.0 (更新あり)"]},
-    {"args": ["syft", "1.57.2", "", null, "取得できない: timeout", true], "want": ["INFO", "syft: 現行 1.57.2 / 最新 ? (取得できない: timeout)"]},
+    {"args": ["syft", "1.57.2", "", null, "取得できない", true], "want": ["INFO", "syft: 現行 1.57.2 / 最新 ? (取得できない)"]},
     {"args": ["syft", null, "見つからない", "1.57.2", "", true], "want": ["INFO", "syft: 現行 ? (見つからない) / 最新 1.57.2"]},
     {"args": ["trivy", "0.76.2", "", null, "", false], "want": ["INFO", "trivy: 現行 0.76.2 / 最新 - (tools.check_latest: false)"]},
     {"args": ["syft", "1.57.2", "", "1.58.0", "", true, "2026-11-16T19:59:16Z"], "want": ["WARNING", "syft: 現行 1.57.2 (ビルド 2026-11-16 19:59 UTC) / 最新 1.58.0 (更新あり)"]},
@@ -27,6 +27,17 @@
     {"json": {"Version": "0.77.0", "VulnerabilityDB": {"UpdatedAt": "2099-01-01T00:00:00Z"}},
      "want": "trivy DB: v? / 作成 2099-01-01 00:00 UTC / 取得 ?"},
     {"json": null, "want": "trivy DB: ? (trivy を実行できない)"}
+  ],
+  "strip_urls": [
+    ["proxy http://u:DUMMYTOKEN@proxy.example/ failed", "proxy http://*** failed"],
+    ["Get \"https://h/x?token=DUMMYTOKEN\": dial tcp: refused", "Get \"https://*** dial tcp: refused"],
+    ["http://a/ https://u:p@b/", "http://*** https://***"],
+    ["timed out", "timed out"]
+  ],
+  "report_failed": [
+    "syft: 現行 ? (版を読めない) / 最新 ? (取得できない)",
+    "trivy: 現行 ? (版を読めない) / 最新 ? (取得できない)",
+    "trivy DB: ? (trivy を実行できない)"
   ],
   "report": [
     "syft: 現行 0.0.1 / 最新 - (tools.check_latest: false)",
