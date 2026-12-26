@@ -1,8 +1,12 @@
 """spec/ の共通テストデータを Python 版で実行する (Go 版も同じデータでテストする)"""
 from __future__ import annotations
 
+import argparse
+import contextlib
+import copy
 import datetime as dt
 import glob
+import io
 import json
 import os
 import re
@@ -10,11 +14,13 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from sbomops import __version__, config, match, pipeline, policy, store, targets, versions  # noqa: E402
+from sbomops import __version__, cli, config, match, notify, pipeline, policy, store, targets, versions  # noqa: E402
+from sbomops.notify.slack import SlackNotifier  # noqa: E402
 from sbomops.store import Store  # noqa: E402
 from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name  # noqa: E402
 from tests import fake_tools  # noqa: E402
@@ -86,6 +92,37 @@ class VersionsSpecTest(unittest.TestCase):
                 op.assert_not_called()
             # 先頭は sbomops 自身の版 (実装ごとに違う)
             self.assertEqual(got, [versions.self_report()] + self.c["report"])
+
+    def test_strip_urls(self):
+        for s, want in self.c["strip_urls"]:
+            self.assertEqual(versions.strip_urls(s), want)
+
+    def test_error_detail_not_in_slack(self):
+        """失敗の詳細 (URL・実行パス) を通知に載せない。ログには URL を伏せて残す"""
+        cfg = copy.deepcopy(config.DEFAULTS)
+        cfg["host_label"] = "h"
+        cfg["tools"].update(syft="/nonexistent/DUMMYPATH/syft", trivy="/nonexistent/DUMMYPATH/trivy", check_latest=True)
+        cfg["notify"]["slack"]["enabled"] = False
+        # 100 字で切る前に URL を伏せること
+        err = urllib.error.URLError("proxy http://u:DUMMYTOKEN" + "x" * 100 + "@proxy.example/ failed")
+        want = [versions.self_report()] + self.c["report_failed"]
+        with mock.patch("urllib.request.urlopen", side_effect=err), self.assertLogs("sbomops", "INFO") as logs:
+            vers = pipeline.log_versions(cfg)                     # run
+            rp = notify.Report(host="h", date="2026-01-01")
+            pipeline.attach_run_info(cfg, rp, [], {}, [], vers)
+            out = io.StringIO()                                   # test-notify
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(cli.cmd_test_notify(argparse.Namespace(dry_run=True), cfg), 0)
+        self.assertEqual(rp.versions, want)
+        run_payload = json.dumps(SlackNotifier(cfg["notify"]["slack"], cfg["notify"]["policy"]).render(rp),
+                                 ensure_ascii=False)
+        for payload in (run_payload, out.getvalue()):
+            self.assertIn("版を読めない", payload)
+            self.assertNotIn("DUMMY", payload)
+        text = "\n".join(logs.output)
+        self.assertNotIn("DUMMYTOKEN", text)
+        self.assertIn("proxy http://***", text)
+        self.assertIn("DUMMYPATH", text)                          # 原因を追えるよう、ログには残す
 
 
 class PolicySpecTest(unittest.TestCase):

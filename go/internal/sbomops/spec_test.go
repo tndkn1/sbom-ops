@@ -3,8 +3,11 @@ package sbomops
 // ../../../spec/ の共通テストデータを Go 版で実行する (Python 版は tests/test_spec.py が同じデータを使う)。
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -254,6 +257,74 @@ func TestSpecVersions(t *testing.T) {
 	// 先頭は sbomops 自身の版 (実装ごとに違う)
 	if want := append([]string{selfReport()}, c.Report...); !reflect.DeepEqual(got, want) {
 		t.Errorf("VersionReport = %q; want %q", got, want)
+	}
+}
+
+func TestStripURLs(t *testing.T) {
+	var c struct {
+		StripURLs [][2]string `json:"strip_urls"`
+	}
+	loadSpec(t, "cases/versions.json", &c)
+	if len(c.StripURLs) == 0 {
+		t.Fatal("strip_urls がない")
+	}
+	for _, x := range c.StripURLs {
+		if got := stripURLs(x[0]); got != x[1] {
+			t.Errorf("stripURLs(%q) = %q; want %q", x[0], got, x[1])
+		}
+	}
+}
+
+// 失敗の詳細 (URL・実行パス) を通知に載せない。ログには URL を伏せて残す。
+func TestErrorDetailNotInSlack(t *testing.T) {
+	var c struct {
+		ReportFailed []string `json:"report_failed"`
+	}
+	loadSpec(t, "cases/versions.json", &c)
+	savedURL, savedLog, savedOut := latestURL, logger, os.Stdout
+	defer func() { latestURL, logger, os.Stdout = savedURL, savedLog, savedOut }()
+	// 100 字で切る前に URL を伏せること
+	latestURL = "http://127.0.0.1:1/" + strings.Repeat("x", 100) + "?token=DUMMYTOKEN&r=%s"
+	var logs bytes.Buffer
+	logger = log.New(&logs, "", 0)
+
+	cfg := &Config{HostLabel: "h", Tools: Tools{Syft: "/nonexistent/DUMMYPATH/syft",
+		Trivy: "/nonexistent/DUMMYPATH/trivy", CheckLatest: true}}
+	cfg.Notify.Policy = defaultPolicy(t, nil)
+	rp := &Report{Host: "h", Date: "2026-01-01"}
+	attachRunInfo(cfg, rp, nil, newTimingMap(), nil, logVersions(cfg)) // run
+	if want := append([]string{selfReport()}, c.ReportFailed...); !reflect.DeepEqual(rp.Versions, want) {
+		t.Errorf("versions = %q; want %q", rp.Versions, want)
+	}
+	n := &SlackNotifier{Cfg: cfg.Notify.Slack, Policy: cfg.Notify.Policy}
+	runPayload, err := json.Marshal(n.Render(rp))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f, err := os.Create(filepath.Join(t.TempDir(), "out")) // test-notify
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	os.Stdout = f
+	rc, err := cmdTestNotify(cfg, []string{"--dry-run"}, io.Discard)
+	os.Stdout = savedOut
+	if rc != 0 || err != nil {
+		t.Fatalf("test-notify = %d, %v", rc, err)
+	}
+	testPayload, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{string(runPayload), string(testPayload)} {
+		if !strings.Contains(p, "版を読めない") || strings.Contains(p, "DUMMY") {
+			t.Errorf("payload = %s", p)
+		}
+	}
+	text := logs.String()
+	if strings.Contains(text, "DUMMYTOKEN") || !strings.Contains(text, "http://***") || !strings.Contains(text, "DUMMYPATH") {
+		t.Errorf("log = %s", text)
 	}
 }
 
