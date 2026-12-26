@@ -1,13 +1,24 @@
 #!/usr/bin/env python3
 # テスト用の偽 trivy。example の版が 1.0 なら CVE-2099-0001 (HIGH, 修正版 1.1) と
 # CVE-2099-0002 (LOW, 修正版なし) を返し、1.1 以上なら何も返さない (「パッチ適用 → 解消」の再現)。
-import json, sys
+import json, os, sys
+
+
+def fail_if(name):
+    """$FAKE_STATE/fail に name があれば、秘密に見える文を標準エラーに出して失敗する (通知に載らないことの確認)"""
+    p = os.path.join(os.environ.get("FAKE_STATE", ""), "fail")
+    if os.path.exists(p) and name in open(p).read().split():
+        sys.exit("Get https://u:DUMMYTOKEN@mirror.example/x?token=DUMMYTOKEN: refused /home/DUMMYUSER/x")
+
+
 args = sys.argv[1:]
 if "--download-db-only" in args:
+    fail_if("trivy-db")
     sys.exit(0)
 if args and args[0] == "version":
     print(json.dumps({"Version": "0.0.1", "VulnerabilityDB": {"UpdatedAt": "2099-01-01T00:00:00Z"}}))
     sys.exit(0)
+fail_if("trivy-match")
 out = args[args.index("-o") + 1]
 with open(args[-1]) as f:
     bom = json.load(f)

@@ -1,0 +1,19 @@
+{
+  "config": {"targets": [{"id": "app", "type": "dir", "path": "{dir}/app", "every": "1d"},
+                         {"id": "imgs", "type": "running-images", "runtime": "{fake}/docker", "every": "1d"}],
+             "assess": {"enabled": true, "engine": "command",
+                        "command": "echo https://u:DUMMYTOKEN@ai.example/ /home/DUMMYUSER >&2; exit 1"}},
+  "files": {"data/trivy-cache/db/trivy.db": ""},
+  "steps": [
+    {"set_version": "1.0"},
+    {"run": {}, "expect": {"rc": 0, "sent": true, "items": [["CVE-2099-0001", "new"]],
+                           "skipped": [["imgs", "稼働中イメージを取得できない (詳細はログ)"]],
+                           "warnings": ["AI 評価に失敗 (詳細はログ)"]}},
+    {"fail": ["syft", "trivy-db", "trivy-match"]},
+    {"run": {"force": true}, "expect": {"rc": 0, "sent": true, "items": [],
+                           "timings": [{"unit": "app", "syft": "failed", "trivy": "failed"}],
+                           "warnings": ["スキャン失敗: app (詳細はログ)",
+                                        "trivy DB を更新できず、前回の DB で照合 (詳細はログ)",
+                                        "照合失敗: app (詳細はログ)"]}}
+  ]
+}

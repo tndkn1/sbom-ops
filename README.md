@@ -143,6 +143,7 @@ sbomops test-notify [--dry-run]
 4. 状態 DB と突き合わせ、新規 / 継続 / 解消を決める。分類 (有効・ノイズ・受容) と通知条件を評価する
 5. (任意) 通知対象を AI で評価する
 6. Slack に 1 通にまとめて送る。送れたものだけ「通知済み」にする (失敗したら次回また送る)
+   失敗の警告には何が失敗したかだけを載せ、エラーの詳細は実行ログ (`<data_dir>/logs/`) にだけ残す。
    通知の末尾には、対象ごとの syft / trivy の開始・終了時刻と所要時間 (`report_timings`) と、
    調査対象外にしたもの (無効・`skip` に一致・パスがない・時間切れ・SBOM なし など、`report_skipped`) を載せる。
    sbomops・syft・trivy の版と更新の有無、trivy の脆弱性 DB の版も載せる (`report_versions`)。

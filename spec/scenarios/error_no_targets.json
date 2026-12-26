@@ -1,0 +1,6 @@
+{
+  "config": {"targets": []},
+  "steps": [
+    {"run": {}, "expect": {"rc": 2, "sent": true, "failed": "スキャン対象がない (targets を設定してください)"}}
+  ]
+}

@@ -7,6 +7,7 @@ import glob
 import os
 import shutil
 import time
+import traceback
 
 from . import host, match, notify, policy, scan, targets, versions
 from .enrich import Enricher
@@ -16,6 +17,13 @@ from .util import fmt_duration, iso, log, now, parse_duration, parse_iso, strip_
 
 class Locked(Exception):
     pass
+
+
+class RunError(RuntimeError):
+    """run を続けられない。文をそのまま通知に載せるので、外から来た文 (例外・コマンドの出力) を含めない"""
+
+
+SEE_LOG = " (詳細はログ)"   # 通知にはエラーの詳細を載せない (docs/adr/0009)
 
 
 def lock(data_dir: str):
@@ -75,10 +83,10 @@ def scan_phase(cfg: dict, st: Store, units, only: set[str] | None, force: bool, 
                            last_scan_status="ok", last_scan_error=None, last_scan_sec=r.elapsed,
                            last_scan_rss=r.peak_rss)
         except Exception as e:  # noqa: BLE001
-            log.error("scan %s 失敗: %s", u.id, e)
+            log.error("scan %s 失敗: %s", u.id, strip_urls(str(e)))
             _tm(timings, u.id)["syft"] = _timing(t0, time.time(), False)
             st.upsert_unit(u.id, last_scan_status="failed", last_scan_error=str(e)[:500])
-            warnings.append(f"スキャン失敗: {u.id}: {str(e)[:200]}")
+            warnings.append(f"スキャン失敗: {u.id}{SEE_LOG}")
     if deferred:
         log.warning("scan_budget を超えたため次回に回す: %s", ", ".join(deferred))
         warnings.append(f"時間切れで次回に回したスキャン {len(deferred)} 件: {', '.join(deferred[:5])}")
@@ -95,9 +103,10 @@ def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: 
     try:
         match.update_db(cfg, data)
     except Exception as e:  # noqa: BLE001
+        log.error("trivy DB を更新できない: %s", strip_urls(str(e)))
         if not glob.glob(os.path.join(data, "trivy-cache", "db", "*.db")):
-            raise
-        warnings.append(f"trivy DB を更新できず、前回の DB で照合: {str(e)[:200]}")
+            raise RunError(f"trivy DB を取得できず、前回の DB もない{SEE_LOG}") from None
+        warnings.append(f"trivy DB を更新できず、前回の DB で照合{SEE_LOG}")
     db = versions.db_report(cfg)
     log.info("tools: %s", db)
     if vers is not None:
@@ -129,10 +138,10 @@ def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: 
             _tm(timings, u.id)["trivy"] = _timing(t0, time.time(), True)
             recs = match.normalize(u.id, u.root, out, sbom)
         except Exception as e:  # noqa: BLE001
-            log.error("match %s 失敗: %s", u.id, e)
+            log.error("match %s 失敗: %s", u.id, strip_urls(str(e)))
             _tm(timings, u.id)["trivy"] = _timing(t0, time.time(), False)
             st.upsert_unit(u.id, last_match_status="failed")
-            warnings.append(f"照合失敗: {u.id}: {str(e)[:200]}")
+            warnings.append(f"照合失敗: {u.id}{SEE_LOG}")
             continue
         for r in recs:
             enr.apply(r)
@@ -300,7 +309,7 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
             force = True
         units, failed_groups = targets.expand(cfg, skipped=skipped)
         if not units:
-            raise RuntimeError("スキャン対象がない (targets を設定してください)")
+            raise RunError("スキャン対象がない (targets を設定してください)")
         if not no_scan:
             scan_phase(cfg, st, units, only, force, warnings, timings, skipped)
         else:
@@ -317,8 +326,8 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
             try:
                 rp.assess = assess.assess(cfg, st, [r for r, _ in rp.items])
             except Exception as e:  # noqa: BLE001
-                log.error("assess 失敗: %s", e)
-                rp.warnings.append(f"AI 評価に失敗: {str(e)[:200]}")
+                log.error("assess 失敗: %s", strip_urls(str(e)))
+                rp.warnings.append(f"AI 評価に失敗{SEE_LOG}")
         summary = {"units": len(units), "matched": len(matched), "notify": len(rp.items),
                    "resolved": len(rp.resolved), "warnings": len(rp.warnings), "open": rp.open_counts}
         errs = 0 if no_notify else send(cfg, st, rp, dry_run)
@@ -328,10 +337,11 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
         log.info("完了 result=%s %s", result, summary)
         return 1 if errs else 0
     except Exception as e:
-        log.exception("run 失敗")
+        log.error("run 失敗\n%s", strip_urls(traceback.format_exc()))
         st.finish_run(rid, iso(now()), "failed", {"error": str(e)})
         if not no_notify:
-            rp = notify.Report(host=cfg["host_label"], date=today, failed=str(e)[:300], warnings=warnings)
+            failed = str(e) if isinstance(e, RunError) else f"予期しないエラーで中断した{SEE_LOG}"
+            rp = notify.Report(host=cfg["host_label"], date=today, failed=failed, warnings=warnings)
             attach_run_info(cfg, rp, [], timings, skipped, vers)
             try:
                 send(cfg, st, rp, dry_run)
