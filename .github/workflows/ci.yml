@@ -139,6 +139,8 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml >/dev/null
           scripts/install-tools.sh "$PWD/.tools"
+          # /opt/* は使わない。ランナーの hostedtoolcache だけで数分かかる (ADR 0014)
+          scripts/smoke-fixture.sh /tmp/smoke-fixture
           cat > /tmp/targets.yaml <<'EOF'
           notify:
             suppress_file: ""
@@ -146,7 +148,7 @@ jobs:
           targets:
             - {id: os, type: os-packages}
             - {id: usr-bin, type: dir, path: /usr/bin}
-            - {id: opt, type: dir, path_glob: "/opt/*"}
+            - {id: fixture, type: dir, path_glob: "/tmp/smoke-fixture/*"}
             - {id: disabled, type: dir, path: /x, enabled: false}
           EOF
           { echo "data_dir: /tmp/smoke-py"; echo 'secrets_file: ""'
@@ -159,6 +161,14 @@ jobs:
             sbomops:test run --dry-run > /tmp/ct.json
           docker run --rm --entrypoint cat -v smoke-ct:/d sbomops:test /d/state.db > /tmp/ct.db
           python3 scripts/compare-impl.py /tmp/py.json /tmp/ct.json /tmp/smoke-py/state.db /tmp/ct.db
+          # 試験データの 2 単位とも検出があること (両方とも 0 件で一致、を見逃さない)
+          python3 - <<'EOF'
+          import sqlite3
+          rows = sqlite3.connect("/tmp/ct.db").execute(
+              "SELECT unit, count(*) FROM findings WHERE unit LIKE 'fixture:%' GROUP BY unit").fetchall()
+          print(rows)
+          assert len(rows) == 2, "試験データの検出が足りない"
+          EOF
           # コミットとビルド日時が埋め込まれていること
           grep -q "コミット ${GITHUB_SHA::7} / ビルド 20" /tmp/ct.json
           # /host を付け忘れたら分かるエラーで止まること
