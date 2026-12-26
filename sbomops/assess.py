@@ -9,8 +9,10 @@ import json
 import os
 import pwd
 import re
+import stat
 import subprocess
 import tempfile
+from contextlib import ExitStack
 
 from . import host
 from .util import iso, log, now, parse_duration, parse_iso
@@ -72,8 +74,20 @@ def _run_as(cmd: list[str], user: str | None) -> tuple[list[str], dict]:
         pw = pwd.getpwnam(user)
         env = {"HOME": pw.pw_dir, "USER": user, "LOGNAME": user,
                "PATH": f"{pw.pw_dir}/.local/bin:/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"}
-        return ["runuser", "-u", user, "--", "env", "-i", *[f"{k}={v}" for k, v in env.items()], *cmd], env
+        return ["/usr/sbin/runuser", "-u", user, "--", "/usr/bin/env", "-i", *[f"{k}={v}" for k, v in env.items()], *cmd], env
     return cmd, env
+
+
+def _read_output(directory: int, uid: int) -> str:
+    fd = os.open("out.txt", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY, dir_fd=directory)
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != uid or st.st_nlink != 1:
+            raise ValueError("評価結果のファイルが不正")
+        data = f.read(1048577)
+        if len(data) > 1048576:
+            raise ValueError("評価結果が 1 MiB を超過")
+        return data.decode()
 
 
 def _extract_json(text: str):
@@ -120,16 +134,23 @@ def assess(cfg: dict, store, rows: list, limit: int | None = None) -> dict:
     osr = host.os_release()
     prompt = PROMPT.format(os=osr.get("PRETTY_NAME", "Linux"), lang="日本語" if a.get("language") == "ja" else "English",
                            items=json.dumps(items, ensure_ascii=False, indent=1))
-    with tempfile.TemporaryDirectory(prefix="sbomops-assess-") as td:
+    with tempfile.TemporaryDirectory(prefix="sbomops-assess-") as td, ExitStack() as stack:
+        directory = os.open(td, os.O_DIRECTORY | os.O_NOFOLLOW)
+        stack.callback(os.close, directory)
+        uid = os.geteuid()
         out = os.path.join(td, "out.txt")
         cmd = [c.replace("{out}", out) for c in _command(cfg)]
         cmd, env = _run_as(cmd, a.get("run_as"))
         if a.get("run_as") and os.geteuid() == 0:
-            os.chown(td, pwd.getpwnam(a["run_as"]).pw_uid, -1)
+            uid = pwd.getpwnam(a["run_as"]).pw_uid
+            os.fchown(directory, uid, -1)
         log.info("assess: %s で %d 件を評価", a["engine"], len(todo))
         p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, env=env, cwd=td,
                            timeout=parse_duration(a["timeout"]) or 900)
-        text = open(out, encoding="utf-8").read() if os.path.exists(out) else p.stdout
+        try:
+            text = _read_output(directory, uid)
+        except FileNotFoundError:
+            text = p.stdout
     if p.returncode != 0:
         raise RuntimeError(f"{a['engine']} 失敗 (rc={p.returncode}): {(p.stderr or p.stdout)[-300:]}")
     ans = _extract_json(text)

@@ -206,6 +206,7 @@ assess:
 ```
 
 - claude は `claude -p --output-format json --tools ""` (ツールなし)、codex は `codex exec --sandbox read-only` で呼ぶ
+- 権限移譲には `/usr/sbin/runuser` と `/usr/bin/env` が必要。評価結果の `out.txt` は実行ユーザー所有の通常ファイル (リンク不可、最大 1 MiB) にする。Python 版は `PYTHONPATH` とユーザーサイトを使わない。
 - 評価は検出ごとにキャッシュし、`cache` の期間は再評価しない
 - 外部の API に送られるのは CVE ID、パッケージ名・版・修正版、重大度、KEV/EPSS、場所と単位名
   (`redact` でホスト名と `/home/<user>` を伏せる)。送りたくない環境では無効のままにする
