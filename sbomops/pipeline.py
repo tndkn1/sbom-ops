@@ -237,15 +237,18 @@ def send(cfg: dict, st: Store, rp: notify.Report, dry_run: bool) -> int:
             from .notify.slack import SlackNotifier
             ns = [SlackNotifier(cfg["notify"]["slack"], pol)]
     errors = 0
+    delivered = []
     for n in ns:
         try:
+            rp.displayed = []
             n.send(rp, dry_run=dry_run)
-            log.info("通知 %s: %d 件%s", n.name, len(rp.items), " (dry-run)" if dry_run else "")
+            delivered.extend(rp.displayed)
+            log.info("通知 %s: %d 件%s", n.name, len(rp.displayed), " (dry-run)" if dry_run else "")
         except Exception as e:  # noqa: BLE001
             errors += 1
             log.error("通知 %s 失敗: %s", n.name, e)
     if not dry_run and ns and errors < len(ns):
-        st.mark_notified([r["key"] for r, _ in rp.items], iso(now()))
+        st.mark_notified(delivered, iso(now()))
     return errors
 
 
@@ -308,6 +311,8 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
             warnings.append(f"OS の変更を検知 ({prev} → {fp})。全対象の SBOM を作り直した")
             force = True
         units, failed_groups = targets.expand(cfg, skipped=skipped)
+        if any(reason == targets.ID_COLLISION for _, reason in skipped):
+            warnings.append("対象 ID が重複したため一部を除外 (詳細はログ)")
         if not units:
             raise RunError("スキャン対象がない (targets を設定してください)")
         if not no_scan:

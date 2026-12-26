@@ -97,12 +97,16 @@ def _timing_line(t: dict) -> str:
             + " / " + _step("trivy", t["trivy"], "未実行"))
 
 
-def _chunks(lines: list[str]) -> list[str]:
+def _chunks(lines: list[str], positions: list[int] | None = None) -> list[str]:
     out, cur = [], ""
     for ln in lines:
+        if len(ln) >= MAX_TEXT:
+            ln = ln[:MAX_TEXT - 2] + "…"
         if len(cur) + len(ln) + 1 > MAX_TEXT and cur:
             out.append(cur)
             cur = ""
+        if positions is not None:
+            positions.append(len(out))
         cur += ln + "\n"
     if cur:
         out.append(cur)
@@ -148,11 +152,23 @@ class SlackNotifier(Notifier):
             glist = list(groups.values())
         else:
             glist = [[x] for x in rp.items]
-        lines = [_group_line(g, rp.assess) for g in glist[:maxn]]
+        lines, keys, positions = [], [], []
+        for group in glist[:max(0, maxn)]:
+            line = _group_line(group, rp.assess)
+            visible = group[:4]
+            if len(line) >= MAX_TEXT:
+                # 長いパスや URL があっても ID は省略しない。
+                ids = ", ".join(_esc(r["vuln_id"]) for r, _ in visible)
+                if len(ids) > MAX_TEXT - 2:
+                    visible = []
+                line = ids + " — " + _esc(group[0][0]["pkg"]) + _where(group[0][0])
+            lines.append(line)
+            keys.append([r["key"] for r, _ in visible])
         if len(glist) > maxn:
             rest = sum(len(g) for g in glist[maxn:])
             lines.append(f"…ほか {rest} 件 (`sbomops findings` で一覧)")
-        for c in _chunks(lines):
+        start = len(blocks)
+        for c in _chunks(lines, positions):
             blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": c}})
 
         if rp.resolved:
@@ -186,6 +202,9 @@ class SlackNotifier(Notifier):
             blocks.append({"type": "divider"})
             for c in _chunks(["*調査時間* (開始〜終了)"] + [_timing_line(t) for t in rp.timings]):
                 blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": c}})
+        limit = MAX_BLOCKS - 1 if len(blocks) > MAX_BLOCKS else len(blocks)
+        rp.displayed = [key for pos, group_keys in zip(positions, keys)
+                        if start + pos < limit for key in group_keys]
         if len(blocks) > MAX_BLOCKS:
             blocks = blocks[:MAX_BLOCKS - 1] + [{"type": "context", "elements": [
                 {"type": "mrkdwn", "text": "(長すぎるため省略)"}]}]

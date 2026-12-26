@@ -2,5 +2,8 @@
 # sbomops の入口。リポジトリ (または /opt/sbomops) の python パッケージを呼ぶ。
 set -euo pipefail
 here="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-export PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}"
-exec "${SBOMOPS_PYTHON:-python3}" -m sbomops "$@"
+exec "${SBOMOPS_PYTHON:-python3}" -I -c '
+import runpy, sys
+sys.path.insert(0, sys.argv.pop(1))
+runpy.run_module("sbomops", run_name="__main__", alter_sys=True)
+' "$here" "$@"

@@ -21,6 +21,8 @@ class Report:
     skipped: list = field(default_factory=list)      # 調査対象外にしたもの [(名前, 理由)]
     versions: list = field(default_factory=list)     # sbomops・syft・trivy・脆弱性 DB の版 (表示する文)
 
+    displayed: list[str] = field(default_factory=list)  # 実際に本文に載せた検出の key
+
     def empty(self) -> bool:
         return not (self.items or self.resolved or self.warnings or self.reboot or self.failed)
 

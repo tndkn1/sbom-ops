@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+const idCollision = "対象 ID が重複"
+
 // Unit は 1 回の syft 実行に対応する単位。
 type Unit struct {
 	ID         string // 状態 DB・ファイル名に使う一意な名前
@@ -197,7 +199,21 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 			}
 		}
 	}
-	return units, failed
+	counts := map[string]int{}
+	for _, u := range units {
+		counts[SafeName(u.ID)]++
+	}
+	valid := units[:0]
+	for _, u := range units {
+		if counts[SafeName(u.ID)] > 1 {
+			failed[u.Group] = true
+			skip(u.ID, idCollision)
+			logWarn("対象 ID が重複: %s", u.ID)
+		} else {
+			valid = append(valid, u)
+		}
+	}
+	return valid, failed
 }
 
 // Due は作り直しが必要な単位を、期限切れの長いものから並べて返す。

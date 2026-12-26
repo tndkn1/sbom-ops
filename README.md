@@ -136,13 +136,16 @@ sbomops test-notify [--dry-run]
 ## 日次の流れ
 
 1. 周期が来た単位だけ syft で SBOM (CycloneDX) を作り直す。期限切れの長いものから順に、`scan_budget` まで
+   ID や保存名が重複すると該当単位を除外し、過去の検出を保持する。重複時はパス名や対象設定を見直す。
 2. 脆弱性の情報を更新する: trivy の DB を更新し、KEV / EPSS を取り直す (毎回の実行 = 日次)。
-   取得に失敗したら前回の分で照合し、通知に警告を載せる。trivy DB の作成日時が `trivy.db_max_age` (既定 1 日)
+   KEV / EPSS は検証後に保存し、更新失敗時は警告する。前回分の利用は取得から `enrich.refresh` + 24 時間未満に限り、それ以降は該当フィードなしで判定する。
+   trivy DB の取得に失敗したら前回の分で照合し、通知に警告を載せる。trivy DB の作成日時が `trivy.db_max_age` (既定 1 日)
    より古いときも警告する
 3. 全単位の最新 SBOM を `trivy sbom` で照合する
 4. 状態 DB と突き合わせ、新規 / 継続 / 解消を決める。分類 (有効・ノイズ・受容) と通知条件を評価する
 5. (任意) 通知対象を AI で評価する
 6. Slack に 1 通にまとめて送る。送れたものだけ「通知済み」にする (失敗したら次回また送る)
+   `max_items`、グループ内の ID 上限 (4 件)、ブロック上限で省略した検出は `repeat: once` でも次回の候補に残る。長い行は ID を優先して短縮する。
    失敗の警告には何が失敗したかだけを載せ、エラーの詳細は実行ログ (`<data_dir>/logs/`) にだけ残す。
    通知の末尾には、対象ごとの syft / trivy の開始・終了時刻と所要時間 (`report_timings`) と、
    調査対象外にしたもの (無効・`skip` に一致・パスがない・時間切れ・SBOM なし など、`report_skipped`) を載せる。
@@ -206,6 +209,7 @@ assess:
 ```
 
 - claude は `claude -p --output-format json --tools ""` (ツールなし)、codex は `codex exec --sandbox read-only` で呼ぶ
+- 権限移譲には `/usr/sbin/runuser` と `/usr/bin/env` が必要。評価結果の `out.txt` は実行ユーザー所有の通常ファイル (リンク不可、最大 1 MiB) にする。Python 版は `PYTHONPATH` とユーザーサイトを使わない。
 - 評価は検出ごとにキャッシュし、`cache` の期間は再評価しない
 - 外部の API に送られるのは CVE ID、パッケージ名・版・修正版、重大度、KEV/EPSS、場所と単位名
   (`redact` でホスト名と `/home/<user>` を伏せる)。送りたくない環境では無効のままにする
