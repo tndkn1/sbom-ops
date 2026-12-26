@@ -79,7 +79,8 @@ def scan_phase(cfg: dict, st: Store, units, only: set[str] | None, force: bool, 
         try:
             path, r = scan.scan_unit(cfg, u, data)
             _tm(timings, u.id)["syft"] = _timing(t0, time.time(), True)
-            st.upsert_unit(u.id, sbom_path=path, digest=u.digest, last_scan_ts=time.time(),
+            st.upsert_unit(u.id, sbom_path=path, digest=u.digest, source=u.source, type=u.type,
+                           root=u.root, grp=u.group, last_scan_ts=time.time(),
                            last_scan_status="ok", last_scan_error=None, last_scan_sec=r.elapsed,
                            last_scan_rss=r.peak_rss)
         except Exception as e:  # noqa: BLE001
@@ -132,6 +133,10 @@ def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: 
         if not sbom or not os.path.exists(sbom):
             skipped.append((u.id, "SBOM がないため照合せず"))
             continue
+        if not targets.same_source(u, s):
+            warnings.append(f"SBOM の生成元が異なるため照合せず: {u.id}")
+            skipped.append((u.id, "SBOM の生成元が異なる"))
+            continue
         t0 = time.time()
         try:
             out = match.match_unit(cfg, u.id, sbom, data, today)
@@ -153,7 +158,7 @@ def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: 
             row = st.get(r["key"])
             st.set_class(r["key"], c, c == "active" and policy.eligible(row, pol))
         st.commit()
-        st.upsert_unit(u.id, grp=u.group, type=u.type, source=u.source, root=u.root, every=u.every,
+        st.upsert_unit(u.id, every=u.every,
                        last_match_ts=time.time(), last_match_status="ok")
         matched.add(u.id)
         log.info("match %s: %d 件 (新規 %d, 解消 %d)", u.id, len(recs), len(new), len(resolved))

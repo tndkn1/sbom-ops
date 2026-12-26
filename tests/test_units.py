@@ -75,8 +75,8 @@ class TargetsTest(unittest.TestCase):
         u = targets.Unit("a", "a", "dir", "dir:/x", "/x", 86400, 0, 0)
         with tempfile.NamedTemporaryFile() as f:
             now = time.time()
-            fresh = {"a": {"last_scan_ts": now - 3600, "sbom_path": f.name}}
-            old = {"a": {"last_scan_ts": now - 86400 + 1800, "sbom_path": f.name}}
+            fresh = {"a": {"source": u.source, "type": u.type, "last_scan_ts": now - 3600, "sbom_path": f.name}}
+            old = {"a": {"source": u.source, "type": u.type, "last_scan_ts": now - 86400 + 1800, "sbom_path": f.name}}
             self.assertEqual(targets.due([u], fresh, now), [])
             self.assertEqual(targets.due([u], old, now), [u])      # 1 時間の余裕
             self.assertEqual(targets.due([u], fresh, now, force=True), [u])

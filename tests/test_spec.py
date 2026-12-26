@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from sbomops import __version__, cli, config, match, notify, pipeline, policy, store, targets, versions  # noqa: E402
 from sbomops.notify.slack import SlackNotifier  # noqa: E402
 from sbomops.store import Store  # noqa: E402
-from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name, strip_urls  # noqa: E402
+from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name, strip_urls, unique_names  # noqa: E402
 from tests import fake_tools  # noqa: E402
 from tests.spec_support import SPEC, load, merge, render_slack  # noqa: E402
 
@@ -58,6 +58,7 @@ class UtilSpecTest(unittest.TestCase):
         self._table("parse_size", parse_size)
         self._table("fmt_duration", fmt_duration)
         self._table("safe_name", safe_name)
+        self._table("unique_names", unique_names)
         for s, want in self.c["parse_iso"]:
             self.assertAlmostEqual(parse_iso(s).timestamp(), want, places=5)
 
@@ -295,6 +296,9 @@ class ScenarioSpecTest(unittest.TestCase):
                     elif "fail" in step:
                         with open(os.path.join(state, "fail"), "w") as f:
                             f.write(" ".join(step["fail"]))
+                    elif "rename" in step:
+                        src, dst = step["rename"]
+                        os.rename(os.path.join(d, src), os.path.join(d, dst))
                     elif "mkdir" in step:
                         for x in step["mkdir"]:
                             os.makedirs(os.path.join(d, x))
@@ -309,6 +313,11 @@ class ScenarioSpecTest(unittest.TestCase):
                         before = len(sent)
                         rc = pipeline.run(cfg, force=r.get("force", False), no_scan=r.get("no_scan", False))
                         self._check(step["expect"], rc, sent[before:], ctx)
+                        if "sbom_dirs" in step["expect"]:
+                            st = Store(os.path.join(cfg["data_dir"], "state.db"))
+                            got = {os.path.dirname(u["sbom_path"]) for u in st.units().values()}
+                            st.close()
+                            self.assertEqual(len(got), step["expect"]["sbom_dirs"], f"{ctx}: {got}")
                         for k, want in (step["expect"].get("meta") or {}).items():
                             st = Store(os.path.join(cfg["data_dir"], "state.db"))
                             got = st.get_meta(k)

@@ -145,7 +145,12 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 				}
 			}
 			multi := truthy(t.PathGlob) || len(kept) > 1
-			for _, p := range kept {
+			trimmed := make([]string, len(kept))
+			for i, p := range kept {
+				trimmed[i] = strings.Trim(p, "/")
+			}
+			names := UniqueNames(trimmed)
+			for i, p := range kept {
 				if !isDir(hpath(p)) {
 					logInfo("-- %s: %s がない (スキップ)", t.ID, p)
 					skip(fmt.Sprintf("%s: %s", t.ID, p), "パスがない")
@@ -153,7 +158,7 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 				}
 				uid := t.ID
 				if multi {
-					uid = t.ID + ":" + SafeName(strings.Trim(p, "/"))
+					uid = t.ID + ":" + names[i]
 				}
 				// sbomops 自身のデータ (SBOM ファイル) を syft の sbom-cataloger が読まないように外す
 				ex := append(append([]string{}, t.Exclude...), "./**/.git/**", cfg.DataDir)
@@ -193,19 +198,24 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 				failed[t.ID] = true
 				continue
 			}
-			for _, im := range imgs {
-				units = append(units, Unit{t.ID + ":" + SafeName(im[0]), t.ID, "image", rt + ":" + im[0], "",
+			refs := make([]string, len(imgs))
+			for i, im := range imgs {
+				refs[i] = im[0]
+			}
+			names := UniqueNames(refs)
+			for i, im := range imgs {
+				units = append(units, Unit{t.ID + ":" + names[i], t.ID, "image", rt + ":" + im[0], "",
 					every, maxrt, mem, args, im[1]})
 			}
 		}
 	}
 	counts := map[string]int{}
 	for _, u := range units {
-		counts[SafeName(u.ID)]++
+		counts[UniqueName(u.ID)]++
 	}
 	valid := units[:0]
 	for _, u := range units {
-		if counts[SafeName(u.ID)] > 1 {
+		if counts[UniqueName(u.ID)] > 1 {
 			failed[u.Group] = true
 			skip(u.ID, idCollision)
 			logWarn("対象 ID が重複: %s", u.ID)
@@ -214,6 +224,11 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 		}
 	}
 	return valid, failed
+}
+
+// 単位 ID は別のパスにも割り当てられるため、保存済み SBOM の生成元を確認する。
+func sameSource(u Unit, st *UnitState) bool {
+	return st.Source == u.Source && st.Type == u.Type && st.Digest == u.Digest
 }
 
 // Due は作り直しが必要な単位を、期限切れの長いものから並べて返す。
@@ -233,7 +248,7 @@ func Due(units []Unit, state map[string]*UnitState, nowTS float64, force bool) [
 			scored = append(scored, sc{math.Inf(1), u})
 			continue
 		}
-		if u.Digest != "" && st.Digest != u.Digest {
+		if !sameSource(u, st) {
 			scored = append(scored, sc{math.Inf(1), u})
 			continue
 		}

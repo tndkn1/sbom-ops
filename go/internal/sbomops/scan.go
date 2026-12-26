@@ -144,13 +144,13 @@ func ScanUnit(cfg *Config, u Unit, dataDir string) (string, Result, error) {
 	if err != nil {
 		return "", Result{}, err
 	}
-	d := filepath.Join(dataDir, "sbom", SafeName(u.ID))
+	d := filepath.Join(dataDir, "sbom", UniqueName(u.ID))
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return "", Result{}, err
 	}
 	out := filepath.Join(d, time.Now().Format("20060102T150405")+".cdx.json")
 	tmp := out + ".part"
-	logp := filepath.Join(dataDir, "logs", "syft", SafeName(u.ID)+".log")
+	logp := filepath.Join(dataDir, "logs", "syft", UniqueName(u.ID)+".log")
 	os.MkdirAll(filepath.Dir(logp), 0o755)
 	os.WriteFile(logp, []byte(fmt.Sprintf("# %s %s\n", time.Now().Format("2006-01-02 15:04:05"), u.Source)), 0o644)
 	env := map[string]string{
@@ -309,7 +309,7 @@ func MatchUnit(cfg *Config, unitID, sbomPath, dataDir, day string) (string, erro
 	if err := os.MkdirAll(outd, 0o700); err != nil {
 		return "", err
 	}
-	out := filepath.Join(outd, SafeName(unitID)+".trivy.json")
+	out := filepath.Join(outd, UniqueName(unitID)+".trivy.json")
 	cmd := append(append([]string{trivy, "sbom"}, trivyBaseArgs(cfg, cache)...),
 		"--skip-db-update", "--scanners", "vuln", "--format", "json", "-o", out)
 	cmd = append(append(cmd, cfg.Trivy.ExtraArgs...), sbomPath)

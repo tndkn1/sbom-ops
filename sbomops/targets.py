@@ -8,7 +8,7 @@ import os
 from dataclasses import dataclass, field
 
 from . import host
-from .util import parse_duration, parse_size, safe_name, strip_urls, log
+from .util import parse_duration, parse_size, strip_urls, unique_name, unique_names, log
 
 
 ID_COLLISION = "対象 ID が重複"
@@ -90,12 +90,12 @@ def expand(cfg: dict, with_images: bool = True,
                     skipped.append((f"{t['id']}: {p}", "skip に一致"))
             paths = [p for p in paths if not any(fnmatch.fnmatch(p, s) for s in skip)]
             multi = bool(t.get("path_glob")) or len(paths) > 1
-            for p in paths:
+            for p, name in zip(paths, unique_names([p.strip("/") for p in paths])):
                 if not os.path.isdir(host.hpath(p)):
                     log.info("-- %s: %s がない (スキップ)", t["id"], p)
                     skipped.append((f"{t['id']}: {p}", "パスがない"))
                     continue
-                uid = f"{t['id']}:{safe_name(p.strip('/'))}" if multi else t["id"]
+                uid = f"{t['id']}:{name}" if multi else t["id"]
                 # sbomops 自身のデータ (SBOM ファイル) を syft の sbom-cataloger が読まないように外す
                 ex = list(t["exclude"]) + ["./**/.git/**", cfg["data_dir"]]
                 if p.rstrip("/") in ("", "/"):
@@ -121,16 +121,16 @@ def expand(cfg: dict, with_images: bool = True,
                 skipped.append((t["id"], "稼働中イメージを取得できない (詳細はログ)"))
                 failed.add(t["id"])
                 continue
-            for img, iid in imgs:
-                units.append(Unit(f"{t['id']}:{safe_name(img)}", t["id"], "image", f"{rt}:{img}", "",
+            for (img, iid), name in zip(imgs, unique_names([i[0] for i in imgs])):
+                units.append(Unit(f"{t['id']}:{name}", t["id"], "image", f"{rt}:{img}", "",
                                   every, maxrt, mem, args, digest=iid))
         elif tp == "running-images":
             failed.add(t["id"])
-    # DB の ID と保存先の両方を守る。衝突時はどちらも更新しない。
-    counts = Counter(safe_name(u.id) for u in units)
+    # DB の ID と保存先 (unique_name) の両方を守る。ハッシュで区別しても重なるものは、どちらも更新しない。
+    counts = Counter(unique_name(u.id) for u in units)
     valid = []
     for u in units:
-        if counts[safe_name(u.id)] > 1:
+        if counts[unique_name(u.id)] > 1:
             failed.add(u.group)
             skipped.append((u.id, ID_COLLISION))
             log.warning("対象 ID が重複: %s", u.id)
@@ -146,6 +146,12 @@ def _flag_ex(ex: list[str]) -> list[str]:
     return out
 
 
+def same_source(u: Unit, state: dict) -> bool:
+    """保存済み SBOM の生成元を確認する。単位 ID は別のパスにも割り当てられる。"""
+    return (state.get("source") == u.source and state.get("type") == u.type
+            and (state.get("digest") or "") == u.digest)
+
+
 def due(units: list[Unit], state: dict[str, dict], now_ts: float, force: bool = False) -> list[Unit]:
     """作り直しが必要な単位を、期限切れの長いものから並べて返す"""
     scored = []
@@ -155,7 +161,7 @@ def due(units: list[Unit], state: dict[str, dict], now_ts: float, force: bool = 
         if force or not last or not st.get("sbom_path") or not os.path.exists(st["sbom_path"]):
             scored.append((float("inf"), u))
             continue
-        if u.digest and st.get("digest") != u.digest:
+        if not same_source(u, st):
             scored.append((float("inf"), u))
             continue
         # 毎日同じ時刻に動かすので、周期の 1 時間手前を過ぎていれば対象にする

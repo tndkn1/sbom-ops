@@ -16,6 +16,14 @@
     ["home/tndk/.local", "home_tndk_.local"], ["nginx:1.27", "nginx_1.27"], ["///", "_"],
     ["a b@c+d", "a_b@c+d"], ["日本語/x", "x"]
   ],
+  "unique_names": [
+    [["home/u/.local", "home/u/src"], ["home_u_.local", "home_u_src"]],
+    [["home/u/デスクトップ", "home/u/公開", "home/u"], ["home_u-9d4ce547", "home_u-1a373f86", "home_u"]],
+    [["home/u/デスクトップ"], ["home_u-9d4ce547"]],
+    [["x/a b", "x/a_b", "x/c"], ["x_a_b-9e2149e7", "x_a_b-bf61aff2", "x_c"]],
+    [["x/a", "x/a"], ["x_a", "x_a"]],
+    [["", "日本"], ["_", "_-cf2abf0c"]]
+  ],
   "parse_iso": [
     ["2026-11-21T13:02:47.203212637Z", 1795266167.203212],
     ["2026-01-10T04:30:00+00:00", 1768019400],

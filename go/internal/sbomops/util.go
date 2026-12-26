@@ -4,6 +4,7 @@ package sbomops
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"log"
@@ -273,6 +274,42 @@ func SafeName(s string) string {
 		return "_"
 	}
 	return r
+}
+
+func hashedName(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return fmt.Sprintf("%s-%x", SafeName(s), sum[:4])
+}
+
+// UniqueName は SafeName と同じ。ただし ASCII 以外は捨てられて区別できなくなるので、含むときは元の名前のハッシュを付ける。
+func UniqueName(s string) string {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return hashedName(s)
+		}
+	}
+	return SafeName(s)
+}
+
+// UniqueNames は names を、違う名前どうしが重ならない形にする。
+// ASCII だけの名前は、重なったとき (a b と a_b など) だけハッシュを付ける。
+func UniqueNames(names []string) []string {
+	users := map[string]map[string]bool{}
+	for _, s := range names {
+		n := UniqueName(s)
+		if users[n] == nil {
+			users[n] = map[string]bool{}
+		}
+		users[n][s] = true
+	}
+	out := make([]string, len(names))
+	for i, s := range names {
+		out[i] = UniqueName(s)
+		if len(users[out[i]]) > 1 {
+			out[i] = hashedName(s)
+		}
+	}
+	return out
 }
 
 // LoadEnvFile は KEY=VALUE 形式のファイルを読み、未設定の環境変数だけを埋める (systemd の EnvironmentFile 互換)。
