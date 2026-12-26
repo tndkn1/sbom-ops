@@ -237,15 +237,18 @@ def send(cfg: dict, st: Store, rp: notify.Report, dry_run: bool) -> int:
             from .notify.slack import SlackNotifier
             ns = [SlackNotifier(cfg["notify"]["slack"], pol)]
     errors = 0
+    delivered = []
     for n in ns:
         try:
+            rp.displayed = []
             n.send(rp, dry_run=dry_run)
-            log.info("通知 %s: %d 件%s", n.name, len(rp.items), " (dry-run)" if dry_run else "")
+            delivered.extend(rp.displayed)
+            log.info("通知 %s: %d 件%s", n.name, len(rp.displayed), " (dry-run)" if dry_run else "")
         except Exception as e:  # noqa: BLE001
             errors += 1
             log.error("通知 %s 失敗: %s", n.name, e)
     if not dry_run and ns and errors < len(ns):
-        st.mark_notified([r["key"] for r, _ in rp.items], iso(now()))
+        st.mark_notified(delivered, iso(now()))
     return errors
 
 

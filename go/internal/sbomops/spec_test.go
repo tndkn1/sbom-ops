@@ -709,10 +709,14 @@ func substMap(v any, m [][2]string) any {
 	return v
 }
 
-type capture struct{ sent *[]*Report }
+type capture struct {
+	sent   *[]*Report
+	policy Policy
+}
 
 func (c capture) Name() string { return "slack" }
 func (c capture) Send(rp *Report, _ bool) error {
+	(&SlackNotifier{Policy: c.policy}).Render(rp)
 	*c.sent = append(*c.sent, rp)
 	return nil
 }
@@ -769,7 +773,7 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 	}
 	var sent []*Report
 	oldB := buildNotifiers
-	buildNotifiers = func(*Config) []Notifier { return []Notifier{capture{&sent}} }
+	buildNotifiers = func(cfg *Config) []Notifier { return []Notifier{capture{&sent, cfg.Notify.Policy}} }
 	defer func() { buildNotifiers = oldB }()
 
 	for i, raw := range sc.Steps {

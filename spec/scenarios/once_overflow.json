@@ -1,0 +1,10 @@
+{
+  "_doc": "once でも上限で表示しなかった検出は次回に通知する",
+  "policy": {"min_severity": "LOW", "only_fixable": false, "repeat": "once", "max_items": 1, "group_by_package": false},
+  "steps": [
+    {"set_version": "1.0"},
+    {"run": {}, "expect": {"sent": true, "items": [["CVE-2099-0001", "new"], ["CVE-2099-0002", "new"]]}},
+    {"run": {}, "expect": {"sent": true, "items": [["CVE-2099-0002", "new"]]}},
+    {"run": {}, "expect": {"sent": false}}
+  ]
+}
