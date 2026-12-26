@@ -367,51 +367,6 @@ func fnmatchTranslate(pat string) string {
 		case '?':
 			b.WriteString(".")
 		case '[':
-			j := i + 1
-			if j < len(rs) && rs[j] == '!' {
-				j++
-			}
-			if j < len(rs) && rs[j] == ']' {
-				j++
-			}
-			for j < len(rs) && rs[j] != ']' {
-				j++
-			}
-			if j >= len(rs) {
-				b.WriteString(`\[`)
-				continue
-			}
-			stuff := string(rs[i+1 : j])
-			i = j
-			if strings.HasPrefix(stuff, "!") {
-				stuff = "^" + stuff[1:]
-			} else if strings.HasPrefix(stuff, "^") {
-				stuff = `\` + stuff
-			}
-			stuff = strings.ReplaceAll(stuff, `\`, `\\`)
-			if strings.HasPrefix(stuff, `\\^`) {
-				stuff = `\^` + stuff[3:]
-			}
-			b.WriteString("[" + stuff + "]")
-		default:
-			b.WriteString(regexp.QuoteMeta(string(c)))
-		}
-	}
-	b.WriteString(`$`)
-	return b.String()
-}
-
-// goPattern は Python の glob のパターン (/ で区切った 1 要素) を、同じ意味の filepath.Match のパターンにする。
-// Python では否定は [!...] だけで、^ と \ は文字そのもの。閉じていない [ も文字として扱う。
-func goPattern(pat string) string {
-	var b strings.Builder
-	rs := []rune(pat)
-	lit := func(c rune) { b.WriteRune('\\'); b.WriteRune(c) }
-	for i := 0; i < len(rs); i++ {
-		switch rs[i] {
-		case '\\':
-			lit('\\')
-		case '[':
 			start := i + 1
 			neg := start < len(rs) && rs[start] == '!'
 			if neg {
@@ -421,53 +376,85 @@ func goPattern(pat string) string {
 			for end < len(rs) && rs[end] != ']' {
 				end++
 			}
-			if end >= len(rs) {
-				lit('[')
+			if end >= len(rs) { // 閉じていない [ は文字そのもの
+				b.WriteString(`\[`)
 				continue
 			}
-			b.WriteByte('[')
-			if neg {
-				b.WriteByte('^')
-			}
-			for k := start; k < end; k++ {
-				lit(rs[k])
-				if k+2 < end && rs[k+1] == '-' {
-					b.WriteByte('-')
-					lit(rs[k+2])
-					k += 2
-				}
-			}
-			b.WriteByte(']')
+			b.WriteString(charClass(rs[start:end], neg))
 			i = end
 		default:
-			b.WriteRune(rs[i])
+			b.WriteString(regexp.QuoteMeta(string(c)))
 		}
 	}
+	b.WriteString(`$`)
 	return b.String()
 }
 
+// charClass は [...] の中身を正規表現の文字の集合にする。Python と同じく、特別な意味を持つのは範囲の - だけ
+// (^ や \ は文字そのもの)。逆順の範囲は空とみなす。
+func charClass(set []rune, neg bool) string {
+	var b strings.Builder
+	for k := 0; k < len(set); k++ {
+		lo, hi := set[k], set[k]
+		if k+2 < len(set) && set[k+1] == '-' {
+			hi = set[k+2]
+			k += 2
+		}
+		if lo <= hi {
+			fmt.Fprintf(&b, `\x{%x}-\x{%x}`, lo, hi)
+		}
+	}
+	switch {
+	case b.Len() == 0 && neg:
+		return "."
+	case b.Len() == 0:
+		return `[^\x{0}-\x{10ffff}]` // 何にも一致しない
+	case neg:
+		return "[^" + b.String() + "]"
+	}
+	return "[" + b.String() + "]"
+}
+
 // pyGlob は Python の glob.glob と同じ。パターンの要素が . で始まらない限り隠しファイルを返さない。
+// filepath.Glob は [!...] などの書式が違い、* の後をバイト単位で照合する (日本語の名前で誤る) ので使わない。
 func pyGlob(pattern string) []string {
-	gp := strings.Split(pattern, "/")
-	for i, p := range gp {
-		gp[i] = goPattern(p)
-	}
-	ms, err := filepath.Glob(strings.Join(gp, "/"))
-	if err != nil {
-		return nil
-	}
-	pp := strings.Split(pattern, "/")
-	var out []string
-	for _, m := range ms {
-		mp := strings.Split(m, "/")
-		ok := len(mp) == len(pp)
-		for i := 0; ok && i < len(pp); i++ {
-			if strings.ContainsAny(pp[i], "*?[") && !strings.HasPrefix(pp[i], ".") && strings.HasPrefix(mp[i], ".") {
-				ok = false
+	parts := strings.Split(pattern, "/")
+	found := []string{""} // ここまでの要素に一致したパス (末尾の / を含む)
+	for i, part := range parts {
+		sep := "/"
+		if i == len(parts)-1 {
+			sep = ""
+		}
+		var next []string
+		if !strings.ContainsAny(part, "*?[") {
+			for _, base := range found {
+				next = append(next, base+part+sep)
+			}
+		} else {
+			re, err := regexp.Compile(fnmatchTranslate(part))
+			if err != nil {
+				return nil
+			}
+			for _, base := range found {
+				dir := base
+				if dir == "" {
+					dir = "."
+				}
+				es, _ := os.ReadDir(dir) // 読めないディレクトリは飛ばす (Python と同じ)
+				for _, e := range es {
+					n := e.Name()
+					if (strings.HasPrefix(part, ".") || !strings.HasPrefix(n, ".")) && re.MatchString(n) {
+						next = append(next, base+n+sep)
+					}
+				}
 			}
 		}
-		if ok {
-			out = append(out, m)
+		found = next
+	}
+	var out []string
+	for _, p := range found {
+		if _, err := os.Lstat(p); err == nil {
+			out = append(out, p)
 		}
 	}
 	return out
