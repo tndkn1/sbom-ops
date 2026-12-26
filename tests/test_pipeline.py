@@ -38,7 +38,7 @@ class PipelineTest(unittest.TestCase):
         }
         self.sent = []
         patcher = mock.patch("sbomops.notify.slack.SlackNotifier.send",
-                             lambda _self, rp, dry_run=False: self.sent.append(rp))
+                             lambda _self, rp, dry_run=False: (_self.render(rp), self.sent.append(rp)))
         patcher.start()
         self.addCleanup(patcher.stop)
 

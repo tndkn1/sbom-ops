@@ -370,23 +370,22 @@ func sendReport(cfg *Config, st *Store, rp *Report, dryRun bool) int {
 		}
 	}
 	errs := 0
+	var keys []string
 	for _, n := range ns {
+		rp.Displayed = nil
 		if err := n.Send(rp, dryRun); err != nil {
 			errs++
 			logError("通知 %s 失敗: %v", n.Name(), err)
 			continue
 		}
+		keys = append(keys, rp.Displayed...)
 		suffix := ""
 		if dryRun {
 			suffix = " (dry-run)"
 		}
-		logInfo("通知 %s: %d 件%s", n.Name(), len(rp.Items), suffix)
+		logInfo("通知 %s: %d 件%s", n.Name(), len(rp.Displayed), suffix)
 	}
 	if !dryRun && len(ns) > 0 && errs < len(ns) {
-		keys := make([]string, len(rp.Items))
-		for i, it := range rp.Items {
-			keys[i] = it.Row.Key
-		}
 		if err := st.MarkNotified(keys, ISO(Now())); err != nil {
 			logError("通知済みにできない: %v", err)
 		}
@@ -493,6 +492,12 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 		force = true
 	}
 	units, failedGroups := ExpandTargets(cfg, true, &skipped)
+	for _, s := range skipped {
+		if s.Reason == idCollision {
+			warnings = append(warnings, "対象 ID が重複したため一部を除外 (詳細はログ)")
+			break
+		}
+	}
 	if len(units) == 0 {
 		return fail(runError("スキャン対象がない (targets を設定してください)"))
 	}
