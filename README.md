@@ -125,7 +125,7 @@ syft / trivy はパッケージなので、OS のパッケージと一緒に更�
 sbomops run [--only ID,...] [--force] [--no-scan] [--dry-run] [--no-notify] [--no-assess]
 sbomops status                # 単位ごとの最終スキャン・所要時間・ピーク RSS・件数、直近の実行
 sbomops targets [-v]          # 設定から展開した単位と、次回スキャンするか (-v は syft の引数も)
-sbomops versions              # syft / trivy の現行の版と最新の版、trivy の脆弱性 DB の版
+sbomops versions              # sbomops の版、syft / trivy の現行の版と最新の版、trivy の脆弱性 DB の版
 sbomops findings [--all] [--unit 'proj:*'] [--json]
 sbomops assess [--limit N]    # 通知対象を AI で評価して表示
 sbomops test-notify [--dry-run]
@@ -145,6 +145,9 @@ sbomops test-notify [--dry-run]
 6. Slack に 1 通にまとめて送る。送れたものだけ「通知済み」にする (失敗したら次回また送る)
    通知の末尾には、対象ごとの syft / trivy の開始・終了時刻と所要時間 (`report_timings`) と、
    調査対象外にしたもの (無効・`skip` に一致・パスがない・時間切れ・SBOM なし など、`report_skipped`) を載せる。
+   sbomops・syft・trivy の版と更新の有無、trivy の脆弱性 DB の版も載せる (`report_versions`)。
+   コミットとビルド日時は分かるものだけ出す (sbomops はコンテナ版など埋め込んでビルドしたもの、syft はビルド日時。
+   trivy は自身のビルド日時を出力しない)。
    周期内で syft を動かさなかった対象は「周期内 (前回 月/日)」と出る
 
 検出の同一性は「単位 + 脆弱性 ID + パッケージ名 + 場所」で判定する。パッケージを更新してもまだ脆弱な版なら

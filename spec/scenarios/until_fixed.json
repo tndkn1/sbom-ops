@@ -20,6 +20,7 @@
           ]
         ],
         "resolved": [],
+        "versions": ["sbomops: *", "syft: 現行 0.0.1 / 最新 - (tools.check_latest: false)", "trivy: 現行 0.0.1 / 最新 - (tools.check_latest: false)", "trivy DB: v? / 作成 2099-01-01 00:00 UTC / 取得 ?"],
         "timings": [
           {
             "unit": "app",

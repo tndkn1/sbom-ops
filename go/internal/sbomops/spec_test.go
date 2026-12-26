@@ -205,6 +205,11 @@ func TestSpecVersions(t *testing.T) {
 			JSON map[string]any `json:"json"`
 			Want string         `json:"want"`
 		} `json:"db_line"`
+		Version  string `json:"version"`
+		SelfLine []struct {
+			Args [4]string `json:"args"`
+			Want string    `json:"want"`
+		} `json:"self_line"`
 		Report []string `json:"report"`
 	}
 	loadSpec(t, "cases/versions.json", &c)
@@ -218,10 +223,22 @@ func TestSpecVersions(t *testing.T) {
 			t.Errorf("versionOutdated(%q, %q) = %v", x[0], x[1], got)
 		}
 	}
+	if Version != c.Version {
+		t.Errorf("Version = %q; want %q", Version, c.Version)
+	}
+	for _, x := range c.SelfLine {
+		if got := selfLine(x.Args[0], x.Args[1], x.Args[2], x.Args[3]); got != x.Want {
+			t.Errorf("selfLine(%v) = %q; want %q", x.Args, got, x.Want)
+		}
+	}
 	str := func(v any) string { s, _ := v.(string); return s }
 	for _, x := range c.Line {
 		a := x.Args
-		lv, msg := versionLine(str(a[0]), str(a[1]), str(a[2]), str(a[3]), str(a[4]), a[5].(bool))
+		built := ""
+		if len(a) > 6 {
+			built = str(a[6])
+		}
+		lv, msg := versionLine(str(a[0]), str(a[1]), str(a[2]), str(a[3]), str(a[4]), a[5].(bool), built)
 		if lv != x.Want[0] || msg != x.Want[1] {
 			t.Errorf("versionLine(%v) = %q, %q; want %v", a, lv, msg, x.Want)
 		}
@@ -234,8 +251,9 @@ func TestSpecVersions(t *testing.T) {
 	for _, x := range VersionReport(cfg) {
 		got = append(got, x[1])
 	}
-	if strings.Join(got, "\n") != strings.Join(c.Report, "\n") {
-		t.Errorf("VersionReport = %q; want %q", got, c.Report)
+	// 先頭は sbomops 自身の版 (実装ごとに違う)
+	if want := append([]string{selfReport()}, c.Report...); !reflect.DeepEqual(got, want) {
+		t.Errorf("VersionReport = %q; want %q", got, want)
 	}
 }
 
@@ -452,6 +470,7 @@ type slackCase struct {
 		Failed     string                 `json:"failed"`
 		Timings    []*Timing              `json:"timings"`
 		Skipped    [][2]string            `json:"skipped"`
+		Versions   []string               `json:"versions"`
 	} `json:"report"`
 	Want any `json:"want"`
 }
@@ -484,7 +503,8 @@ func (c *slackCase) report(t *testing.T) *Report {
 		return &f
 	}
 	rp := &Report{Host: r.Host, Date: r.Date, Warnings: r.Warnings, Reboot: r.Reboot, OpenCounts: r.OpenCounts,
-		Assess: r.Assess, Failed: r.Failed, Timings: r.Timings}
+		Assess: r.Assess, Failed: r.Failed, Timings: r.Timings,
+		Versions: r.Versions}
 	for _, x := range r.Items {
 		rp.Items = append(rp.Items, Item{row(x.Row), x.Kind})
 	}
@@ -767,6 +787,18 @@ func checkExpect(t *testing.T, ctx string, e map[string]any, rc int, sent []*Rep
 			if !found {
 				t.Errorf("%s: 警告に %q がない: %v", ctx, s, rp.Warnings)
 			}
+		}
+	}
+	if v, ok := e["versions"]; ok {
+		got := []any{}
+		for _, x := range rp.Versions {
+			if strings.HasPrefix(x, "sbomops: ") {
+				x = "sbomops: *"
+			}
+			got = append(got, x)
+		}
+		if !reflect.DeepEqual(got, v) {
+			t.Errorf("%s: versions = %v; want %v", ctx, got, v)
 		}
 	}
 	if v, ok := e["timings"]; ok {

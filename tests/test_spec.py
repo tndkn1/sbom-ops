@@ -5,6 +5,7 @@ import datetime as dt
 import glob
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -13,7 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from sbomops import config, match, pipeline, policy, store, targets, versions  # noqa: E402
+from sbomops import __version__, config, match, pipeline, policy, store, targets, versions  # noqa: E402
 from sbomops.store import Store  # noqa: E402
 from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name  # noqa: E402
 from tests import fake_tools  # noqa: E402
@@ -72,6 +73,9 @@ class VersionsSpecTest(unittest.TestCase):
             self.assertEqual(list(versions.line(*x["args"])), x["want"])
         for x in self.c["db_line"]:
             self.assertEqual(versions.db_line(x["json"]), x["want"])
+        for x in self.c["self_line"]:
+            self.assertEqual(versions.self_line(*x["args"]), x["want"])
+        self.assertEqual(__version__, self.c["version"])
 
     def test_report_with_fake_tools(self):
         with tempfile.TemporaryDirectory() as d:
@@ -80,7 +84,8 @@ class VersionsSpecTest(unittest.TestCase):
             with mock.patch("urllib.request.urlopen") as op:
                 got = [msg for _, msg in versions.report(cfg)]
                 op.assert_not_called()
-            self.assertEqual(got, self.c["report"])
+            # 先頭は sbomops 自身の版 (実装ごとに違う)
+            self.assertEqual(got, [versions.self_report()] + self.c["report"])
 
 
 class PolicySpecTest(unittest.TestCase):
@@ -290,6 +295,8 @@ class ScenarioSpecTest(unittest.TestCase):
             self.assertEqual([list(x) for x in rp.skipped], e["skipped_exact"], ctx)
         for s in e.get("warnings_contain") or []:
             self.assertTrue(any(s in w for w in rp.warnings), f"{ctx}: {s!r} not in {rp.warnings}")
+        if "versions" in e:
+            self.assertEqual([re.sub(r"^(sbomops: ).*", r"\1*", v) for v in rp.versions], e["versions"], ctx)
         if "timings" in e:
             got = []
             for t in rp.timings:

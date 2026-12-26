@@ -49,6 +49,7 @@ type Report struct {
 	Failed     string
 	Timings    []*Timing
 	Skipped    []Skip
+	Versions   []string // sbomops・syft・trivy・脆弱性 DB の版 (表示する文)
 }
 
 func (r *Report) Empty() bool {
@@ -483,6 +484,16 @@ func (n *SlackNotifier) Render(rp *Report) SlackPayload {
 	if len(extra) > 0 {
 		blocks = append(blocks, Block{Type: "divider"})
 		for _, c := range chunks(extra) {
+			blocks = append(blocks, section(c))
+		}
+	}
+	if len(rp.Versions) > 0 {
+		vl := []string{"*バージョン*"}
+		for _, v := range rp.Versions {
+			vl = append(vl, esc(v))
+		}
+		blocks = append(blocks, Block{Type: "divider"})
+		for _, c := range chunks(vl) {
 			blocks = append(blocks, section(c))
 		}
 	}

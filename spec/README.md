@@ -10,7 +10,7 @@ sbomops には Python 版 (`sbomops/`) と Go 版 (`go/`) の 2 つの実装が�
 | `cases/util.json` | 期間・サイズの解析、表示、glob、除外パス | | |
 | `cases/policy.json` | 通知条件・再通知・並び順・ノイズ/受容の分類 | | |
 | `cases/config.json` | 設定の検証 (YAML 1.1 の真偽値を含む) | | |
-| `cases/versions.json` | syft / trivy の版の比較、表示する文、trivy の脆弱性 DB の表示 (`run` のログ・`versions`) | | |
+| `cases/versions.json` | sbomops 自身の版の表示、syft / trivy の版の比較、表示する文、trivy の脆弱性 DB の表示 (`run` のログ・`versions`) | | |
 | `cases/normalize/*.json` | trivy の結果 → 検出レコード (`want` は生成) | | |
 | `cases/slack/*.json` | 通知内容 → Slack のペイロード (`want` は生成) | | |
 | `scenarios/*.json` | 偽の syft / trivy (`fake/`) で日次の流れを通す | | |
@@ -32,7 +32,7 @@ CI では次を確かめるので、片方だけ直すと落ちる。
 
 - `spec` ジョブ: `spec/gen.py` を流して `spec/` に差分が出ないこと (Python 版を直して期待値を更新し忘れていない)
 - `test` ジョブ: Python 版が spec を満たすこと / `go` ジョブ: Go 版が spec を満たすこと
-- `compare` ジョブ: 本物の syft / trivy で両方を動かし、Slack のペイロード (時刻を除く) と状態 DB が一致すること
+- `compare` ジョブ: 本物の syft / trivy で両方を動かし、Slack のペイロード (時刻と sbomops 自身の版の行を除く) と状態 DB が一致すること
 
 ## Go 版で Python と挙動を合わせている点
 

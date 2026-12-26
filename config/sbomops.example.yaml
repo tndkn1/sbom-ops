@@ -115,6 +115,7 @@ notify:
     group_by_package: true
     report_timings: true        # 対象ごとの syft / trivy の開始・終了時刻と所要時間を載せる
     report_skipped: true        # 調査対象外にしたもの (無効・skip・パスなし・時間切れなど) を載せる
+    report_versions: true       # sbomops・syft・trivy・脆弱性 DB の版を載せる
   slack:
     enabled: true
     webhook_env: SLACK_WEBHOOK_URL

@@ -38,3 +38,4 @@ sbomops で下した設計上の判断を、1 件 1 ファイルで残す。コ�
 | [0005](0005-os-packages-scan-copied-package-db.md) | os-packages はパッケージ DB だけを写してスキャンする | 採用 |
 | [0006](0006-container-with-host-root.md) | コンテナ版はホストの / を読み取り専用でマウントし、host_root で読み替える | 採用 |
 | [0007](0007-daily-refresh-of-vulnerability-data.md) | 脆弱性の情報 (trivy DB・KEV・EPSS) を日次で必ず更新する | 採用 |
+| [0008](0008-versions-in-notification.md) | 通知に sbomops・syft・trivy・脆弱性 DB の版を載せる | 採用 |

@@ -3,7 +3,8 @@
 
     compare-impl.py PY_PAYLOAD.json GO_PAYLOAD.json PY_STATE.db GO_STATE.db
 
-Slack のペイロードは調査時間の時刻・秒数だけを伏せて完全一致、状態 DB は findings の全列と
+Slack のペイロードは、実行ごと・実装ごとに変わるもの (調査時間の時刻と秒数、sbomops 自身の版、trivy DB の
+取得日時) だけを伏せて完全一致、状態 DB は findings の全列と
 units の主な列が一致することを確かめる。
 """
 from __future__ import annotations
@@ -14,13 +15,16 @@ import sqlite3
 import sys
 
 TIME = re.compile(r"\d\d:\d\d:\d\d〜\d\d:\d\d:\d\d \(\d+(\.\d)?[smhd]\)")
+# JSON の文字列のまま置き換えるので、改行 (\\n) と閉じの引用符の手前まで
+SELF = re.compile(r'sbomops: \d[^\\"]*')
+DBGOT = re.compile(r"(trivy DB: [^\\\"]* / 取得 )\d{4}-\d\d-\d\d \d\d:\d\d UTC")
 COLS = ("key,unit,vuln_id,pkg,pkg_type,version,fixed,vstatus,severity,title,url,location,purl,kev,epss,"
         "class,eligible,state,first_seen,last_seen,resolved_at,last_notified")
 
 
 def payload(path: str):
     with open(path, encoding="utf-8") as f:
-        return json.loads(TIME.sub("T", f.read()))
+        return json.loads(DBGOT.sub(r"\1T", SELF.sub("sbomops: V", TIME.sub("T", f.read()))))
 
 
 def table(path: str, sql: str) -> list:

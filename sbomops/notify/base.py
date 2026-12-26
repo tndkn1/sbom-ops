@@ -19,6 +19,7 @@ class Report:
     timings: list = field(default_factory=list)      # 対象ごとの所要時間 [{"unit", "syft", "trivy"}]
                                                     #   syft/trivy: {"start", "end", "sec", "ok"} か None、syft_skip: 理由
     skipped: list = field(default_factory=list)      # 調査対象外にしたもの [(名前, 理由)]
+    versions: list = field(default_factory=list)     # sbomops・syft・trivy・脆弱性 DB の版 (表示する文)
 
     def empty(self) -> bool:
         return not (self.items or self.resolved or self.warnings or self.reboot or self.failed)

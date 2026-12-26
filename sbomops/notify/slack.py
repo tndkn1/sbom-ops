@@ -178,6 +178,10 @@ class SlackNotifier(Notifier):
             blocks.append({"type": "divider"})
             for c in _chunks(extra):
                 blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": c}})
+        if rp.versions:
+            blocks.append({"type": "divider"})
+            for c in _chunks(["*バージョン*"] + [_esc(v) for v in rp.versions]):
+                blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": c}})
         if rp.timings:
             blocks.append({"type": "divider"})
             for c in _chunks(["*調査時間* (開始〜終了)"] + [_timing_line(t) for t in rp.timings]):

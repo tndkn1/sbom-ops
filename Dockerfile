@@ -1,6 +1,6 @@
 # sbomops のコンテナイメージ (Go 版 + syft + trivy)。docker / podman のどちらでも動く。
 # ホストの / を /host に読み取り専用でマウントして、ホストを調べる (container/README.md)。
-#   docker build -t sbomops .
+#   docker build -t sbomops --build-arg GIT_COMMIT="$(git rev-parse HEAD)" .
 
 ARG GO_VERSION=1.27
 ARG DEBIAN_VERSION=trixie
@@ -12,8 +12,12 @@ WORKDIR /src/go
 COPY go/go.mod go/go.sum ./
 RUN go mod download
 COPY go/ ./
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags "-s -w" -o /out/sbomops ./cmd/sbomops-go
+# 通知と `sbomops versions` に出すコミットとビルド日時 (UTC)。BUILD_DATE がなければビルドした時刻を使う
+ARG GIT_COMMIT="" BUILD_DATE=""
+RUN pkg=github.com/tndkn1/sbom-ops/go/internal/sbomops; \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags "-s -w -X $pkg.buildCommit=$GIT_COMMIT -X $pkg.buildDate=${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
+    -o /out/sbomops ./cmd/sbomops-go
 
 # ---- syft / trivy (sha256 を検証して取得)
 FROM debian:${DEBIAN_VERSION}-slim AS tools

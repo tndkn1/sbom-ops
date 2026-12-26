@@ -55,6 +55,9 @@
         "containers",
         "docker / podman が使えない"
       ]
+    ],
+    "versions": [
+      "sbomops: 0.1.0 (Python 版)"
     ]
   },
   "want": {
@@ -92,6 +95,16 @@
         "text": {
           "type": "mrkdwn",
           "text": ":warning: OS の変更を検知 (ubuntu-24.04 → ubuntu-26.04)。全対象の SBOM を作り直した\n"
+        }
+      },
+      {
+        "type": "divider"
+      },
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*バージョン*\nsbomops: 0.1.0 (Python 版)\n"
         }
       },
       {

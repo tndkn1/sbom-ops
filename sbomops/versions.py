@@ -1,5 +1,5 @@
-"""syft / trivy の現行の版と GitHub Releases にある最新の版、trivy の脆弱性 DB の版を調べる
-(run の開始時と `sbomops versions` で表示)"""
+"""sbomops 自身の版、syft / trivy の現行の版と GitHub Releases にある最新の版、trivy の脆弱性 DB の版を調べる
+(run の開始時のログ・通知・`sbomops versions` で表示)"""
 from __future__ import annotations
 
 import json
@@ -8,6 +8,7 @@ import re
 import subprocess
 import urllib.request
 
+from . import __version__
 from .scan import find_tool
 
 UA = "sbomops/1.0"
@@ -82,9 +83,11 @@ def outdated(cur: str, new: str) -> bool:
 
 
 def line(name: str, cur: str | None, cur_err: str, new: str | None, new_err: str,
-         check_latest: bool) -> tuple[str, str]:
-    """(ログの水準 INFO|WARNING, 表示する文)"""
+         check_latest: bool, built: str | None = None) -> tuple[str, str]:
+    """(ログの水準 INFO|WARNING, 表示する文)。built はビルド日時 (版の JSON にあるものだけ。trivy は出さない)"""
     s = f"{name}: 現行 {cur or '?'}"
+    if cur and built:
+        s += f" (ビルド {_ts(built)})"
     if not cur:
         s += f" ({cur_err})"
     if not check_latest:
@@ -118,13 +121,27 @@ def db_line(j: dict | None) -> str:
             f" / 取得 {_ts(db.get('DownloadedAt'))}")
 
 
+def self_line(version: str, impl: str, commit: str = "", built: str = "") -> str:
+    """sbomops 自身の版。コミットとビルド日時は、ビルド時に埋め込まれたものだけ出す"""
+    s = f"sbomops: {version} ({impl} 版)"
+    if commit:
+        s += f" / コミット {commit[:7]}"
+    if built:
+        s += f" / ビルド {_ts(built)}"
+    return s
+
+
+def self_report() -> str:
+    return self_line(__version__, "Python")   # Python 版にはビルドがない
+
+
 def db_report(cfg: dict) -> str:
     return db_line(version_json(cfg, "trivy")[0])
 
 
 def report(cfg: dict) -> list[tuple[str, str]]:
     check = bool(cfg["tools"].get("check_latest", True))
-    out = []
+    out = [("INFO", self_report())]
     trivy_json = None
     for name, repo, key in TOOLS:
         j, err = version_json(cfg, name)
@@ -132,6 +149,7 @@ def report(cfg: dict) -> list[tuple[str, str]]:
             trivy_json = j
         cur, cerr = current(j, err, key)
         new, nerr = latest(repo) if check else (None, "")
-        out.append(line(name, cur, cerr, new, nerr, check))
+        built = (j or {}).get("buildDate")
+        out.append(line(name, cur, cerr, new, nerr, check, built if isinstance(built, str) else None))
     out.append(("INFO", db_line(trivy_json)))
     return out
