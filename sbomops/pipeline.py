@@ -308,6 +308,8 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
             warnings.append(f"OS の変更を検知 ({prev} → {fp})。全対象の SBOM を作り直した")
             force = True
         units, failed_groups = targets.expand(cfg, skipped=skipped)
+        if any(reason == targets.ID_COLLISION for _, reason in skipped):
+            warnings.append("対象 ID が重複したため一部を除外 (詳細はログ)")
         if not units:
             raise RunError("スキャン対象がない (targets を設定してください)")
         if not no_scan:

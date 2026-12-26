@@ -493,6 +493,12 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 		force = true
 	}
 	units, failedGroups := ExpandTargets(cfg, true, &skipped)
+	for _, s := range skipped {
+		if s.Reason == idCollision {
+			warnings = append(warnings, "対象 ID が重複したため一部を除外 (詳細はログ)")
+			break
+		}
+	}
 	if len(units) == 0 {
 		return fail(runError("スキャン対象がない (targets を設定してください)"))
 	}
