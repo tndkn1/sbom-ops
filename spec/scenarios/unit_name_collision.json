@@ -1,0 +1,16 @@
+{
+  "_doc": "ASCII 以外の名前のディレクトリ・target id が同じ単位や同じ SBOM ファイルに潰れず、それぞれ照合される",
+  "config": {"targets": [
+    {"id": "globbed", "type": "dir", "path_glob": "{dir}/g/*", "every": "1d"},
+    {"id": "資料", "type": "dir", "path": "{dir}/app", "every": "1d"},
+    {"id": "写真", "type": "dir", "path": "{dir}/app", "every": "1d"}
+  ]},
+  "dirs": ["g/デスクトップ", "g/公開"],
+  "steps": [
+    {"set_version": "1.0"},
+    {"run": {}, "expect": {"rc": 0, "sent": true, "sbom_dirs": 4}},
+    {"set_version": "1.1"},
+    {"run": {"force": true}, "expect": {"rc": 0, "sent": true, "sbom_dirs": 4,
+                                        "resolved": ["CVE-2099-0001", "CVE-2099-0001", "CVE-2099-0001", "CVE-2099-0001"]}}
+  ]
+}

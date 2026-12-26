@@ -8,7 +8,7 @@ import subprocess
 
 from . import runner
 from .scan import find_tool
-from .util import log, parse_size, safe_name
+from .util import log, parse_size, unique_name
 
 
 OS_PURL = ("pkg:deb/", "pkg:rpm/", "pkg:apk/", "pkg:alpm/", "pkg:ebuild/")
@@ -48,7 +48,7 @@ def match_unit(cfg: dict, unit_id: str, sbom_path: str, data_dir: str, day: str)
     cache = os.path.join(data_dir, "trivy-cache")
     outd = os.path.join(data_dir, "results", day)
     os.makedirs(outd, mode=0o700, exist_ok=True)
-    out = os.path.join(outd, f"{safe_name(unit_id)}.trivy.json")
+    out = os.path.join(outd, f"{unique_name(unit_id)}.trivy.json")
     cmd = [trivy, "sbom", *_base_args(cfg, cache), "--skip-db-update", "--scanners", "vuln",
            "--format", "json",
            "-o", out, *cfg["trivy"].get("extra_args", []), sbom_path]

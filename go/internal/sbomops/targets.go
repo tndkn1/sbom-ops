@@ -143,7 +143,12 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 				}
 			}
 			multi := truthy(t.PathGlob) || len(kept) > 1
-			for _, p := range kept {
+			trimmed := make([]string, len(kept))
+			for i, p := range kept {
+				trimmed[i] = strings.Trim(p, "/")
+			}
+			names := UniqueNames(trimmed)
+			for i, p := range kept {
 				if !isDir(hpath(p)) {
 					logInfo("-- %s: %s がない (スキップ)", t.ID, p)
 					skip(fmt.Sprintf("%s: %s", t.ID, p), "パスがない")
@@ -151,7 +156,7 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 				}
 				uid := t.ID
 				if multi {
-					uid = t.ID + ":" + SafeName(strings.Trim(p, "/"))
+					uid = t.ID + ":" + names[i]
 				}
 				// sbomops 自身のデータ (SBOM ファイル) を syft の sbom-cataloger が読まないように外す
 				ex := append(append([]string{}, t.Exclude...), "./**/.git/**", cfg.DataDir)
@@ -191,8 +196,13 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 				failed[t.ID] = true
 				continue
 			}
-			for _, im := range imgs {
-				units = append(units, Unit{t.ID + ":" + SafeName(im[0]), t.ID, "image", rt + ":" + im[0], "",
+			refs := make([]string, len(imgs))
+			for i, im := range imgs {
+				refs[i] = im[0]
+			}
+			names := UniqueNames(refs)
+			for i, im := range imgs {
+				units = append(units, Unit{t.ID + ":" + names[i], t.ID, "image", rt + ":" + im[0], "",
 					every, maxrt, mem, args, im[1]})
 			}
 		}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import logging
 import os
 import re
@@ -87,6 +88,23 @@ def atomic_write(path: str, data: bytes | str, mode: int = 0o640) -> None:
 def safe_name(s: str) -> str:
     """ファイル名に使える形にする"""
     return re.sub(r"[^A-Za-z0-9._@+-]+", "_", s).strip("_") or "_"
+
+
+def _hashed_name(s: str) -> str:
+    return f"{safe_name(s)}-{hashlib.sha256(os.fsencode(s)).hexdigest()[:8]}"
+
+
+def unique_name(s: str) -> str:
+    """safe_name と同じ。ただし ASCII 以外は捨てられて区別できなくなるので、含むときは元の名前のハッシュを付ける"""
+    return safe_name(s) if s.isascii() else _hashed_name(s)
+
+
+def unique_names(names: list[str]) -> list[str]:
+    """names を、違う名前どうしが重ならない形にする。ASCII だけの名前は、重なったとき (a b と a_b など) だけハッシュを付ける"""
+    users: dict[str, set[str]] = {}
+    for s in names:
+        users.setdefault(unique_name(s), set()).add(s)
+    return [_hashed_name(s) if len(users[unique_name(s)]) > 1 else unique_name(s) for s in names]
 
 
 def strip_urls(s: str) -> str:

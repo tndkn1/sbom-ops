@@ -7,7 +7,7 @@ import os
 from dataclasses import dataclass, field
 
 from . import host
-from .util import parse_duration, parse_size, safe_name, strip_urls, log
+from .util import parse_duration, parse_size, strip_urls, unique_names, log
 
 
 @dataclass
@@ -86,12 +86,12 @@ def expand(cfg: dict, with_images: bool = True,
                     skipped.append((f"{t['id']}: {p}", "skip に一致"))
             paths = [p for p in paths if not any(fnmatch.fnmatch(p, s) for s in skip)]
             multi = bool(t.get("path_glob")) or len(paths) > 1
-            for p in paths:
+            for p, name in zip(paths, unique_names([p.strip("/") for p in paths])):
                 if not os.path.isdir(host.hpath(p)):
                     log.info("-- %s: %s がない (スキップ)", t["id"], p)
                     skipped.append((f"{t['id']}: {p}", "パスがない"))
                     continue
-                uid = f"{t['id']}:{safe_name(p.strip('/'))}" if multi else t["id"]
+                uid = f"{t['id']}:{name}" if multi else t["id"]
                 # sbomops 自身のデータ (SBOM ファイル) を syft の sbom-cataloger が読まないように外す
                 ex = list(t["exclude"]) + ["./**/.git/**", cfg["data_dir"]]
                 if p.rstrip("/") in ("", "/"):
@@ -117,8 +117,8 @@ def expand(cfg: dict, with_images: bool = True,
                 skipped.append((t["id"], "稼働中イメージを取得できない (詳細はログ)"))
                 failed.add(t["id"])
                 continue
-            for img, iid in imgs:
-                units.append(Unit(f"{t['id']}:{safe_name(img)}", t["id"], "image", f"{rt}:{img}", "",
+            for (img, iid), name in zip(imgs, unique_names([i[0] for i in imgs])):
+                units.append(Unit(f"{t['id']}:{name}", t["id"], "image", f"{rt}:{img}", "",
                                   every, maxrt, mem, args, digest=iid))
         elif tp == "running-images":
             failed.add(t["id"])

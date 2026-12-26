@@ -126,6 +126,14 @@ func TestSpecUtil(t *testing.T) {
 			t.Errorf("SafeName(%q) = %q; want %q", x[0], got, x[1])
 		}
 	}
+	for _, x := range c["unique_names"] {
+		var names, want []string
+		fromMap(t, x[0], &names)
+		fromMap(t, x[1], &want)
+		if got := UniqueNames(names); !reflect.DeepEqual(got, want) {
+			t.Errorf("UniqueNames(%q) = %q; want %q", names, got, want)
+		}
+	}
 	for _, x := range c["parse_iso"] {
 		tm, ok := ParseISO(x[0].(string))
 		if !ok || abs(epoch(tm)-x[1].(float64)) > 1e-5 {
@@ -806,6 +814,24 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 			}
 			exp := step["expect"].(map[string]any)
 			checkExpect(t, ctx, exp, rc, sent[before:])
+			if want, ok := exp["sbom_dirs"].(float64); ok {
+				st, err := OpenDataStore(cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+				us, err := st.Units()
+				st.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := map[string]bool{}
+				for _, u := range us {
+					got[filepath.Dir(u.SbomPath)] = true
+				}
+				if len(got) != int(want) {
+					t.Errorf("%s: sbom_dirs = %v; want %v", ctx, got, want)
+				}
+			}
 			if meta, ok := exp["meta"].(map[string]any); ok {
 				st, err := OpenDataStore(cfg)
 				if err != nil {

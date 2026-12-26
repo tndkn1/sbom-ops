@@ -10,7 +10,7 @@ import time
 
 from . import host, runner
 from .targets import Unit
-from .util import fmt_duration, log, safe_name
+from .util import fmt_duration, log, unique_name
 
 
 def find_tool(cfg: dict, name: str) -> str:
@@ -58,12 +58,12 @@ def snapshot_os_db(root: str, dest: str) -> int:
 def scan_unit(cfg: dict, u: Unit, data_dir: str) -> tuple[str, runner.Result]:
     """SBOM を作り、保存先のパスと実行結果を返す。失敗時は RuntimeError"""
     syft = find_tool(cfg, "syft")
-    d = os.path.join(data_dir, "sbom", safe_name(u.id))
+    d = os.path.join(data_dir, "sbom", unique_name(u.id))
     os.makedirs(d, mode=0o700, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%S")
     out = os.path.join(d, f"{stamp}.cdx.json")
     tmp = out + ".part"
-    logp = os.path.join(data_dir, "logs", "syft", f"{safe_name(u.id)}.log")
+    logp = os.path.join(data_dir, "logs", "syft", f"{unique_name(u.id)}.log")
     os.makedirs(os.path.dirname(logp), exist_ok=True)
     with open(logp, "w") as f:
         f.write(f"# {time.strftime('%F %T')} {u.source}\n")
