@@ -86,8 +86,9 @@ def scan_phase(cfg: dict, st: Store, units, only: set[str] | None, force: bool, 
 
 def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: list,
                 today: str, timings: dict | None = None,
-                skipped: list | None = None) -> tuple[list[str], set[str]]:
-    """全単位を照合して状態 DB を更新する。(今回解消した key, 照合できた unit) を返す"""
+                skipped: list | None = None, vers: dict | None = None) -> tuple[list[str], set[str]]:
+    """全単位を照合して状態 DB を更新する。(今回解消した key, 照合できた unit) を返す。
+    vers["db"] は更新後の trivy DB の版に置き換える"""
     data = cfg["data_dir"]
     timings = {} if timings is None else timings
     skipped = [] if skipped is None else skipped
@@ -97,7 +98,10 @@ def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: 
         if not glob.glob(os.path.join(data, "trivy-cache", "db", "*.db")):
             raise
         warnings.append(f"trivy DB を更新できず、前回の DB で照合: {str(e)[:200]}")
-    log.info("tools: %s", versions.db_report(cfg))
+    db = versions.db_report(cfg)
+    log.info("tools: %s", db)
+    if vers is not None:
+        vers["db"] = db
     upd = match.db_updated_at(cfg, data)
     if upd:
         age = (now() - parse_iso(upd)).total_seconds()
@@ -197,14 +201,17 @@ def build_report(cfg: dict, st: Store, resolved_keys: list[str], warnings: list[
     return rp
 
 
-def attach_run_info(cfg: dict, rp: notify.Report, units, timings: dict, skipped: list) -> None:
-    """対象ごとの所要時間と調査対象外にしたものを通知に載せる (設定で切れる)"""
+def attach_run_info(cfg: dict, rp: notify.Report, units, timings: dict, skipped: list,
+                    vers: dict) -> None:
+    """対象ごとの所要時間・調査対象外にしたもの・道具の版を通知に載せる (設定で切れる)"""
     pol = cfg["notify"]["policy"]
     if pol.get("report_timings", True):
         order = [u.id for u in units] + [k for k in timings if k not in {u.id for u in units}]
         rp.timings = [timings[k] for k in order if k in timings]
     if pol.get("report_skipped", True):
         rp.skipped = list(dict.fromkeys(skipped))
+    if pol.get("report_versions", True):
+        rp.versions = vers["tools"] + ([vers["db"]] if vers["db"] else [])
 
 
 def send(cfg: dict, st: Store, rp: notify.Report, dry_run: bool) -> int:
@@ -256,13 +263,18 @@ def retention(cfg: dict, today: dt.date | None = None) -> None:
         log.info("retention: %d 日より古い実行ログ %d 件を削除", ldays, n)
 
 
-def log_versions(cfg: dict) -> None:
-    """syft / trivy の現行と最新の版をログに出す (失敗しても run は続ける)"""
+def log_versions(cfg: dict) -> dict:
+    """sbomops・syft・trivy・脆弱性 DB の版をログに出し、通知用に {"tools": [文], "db": 文} を返す
+    (失敗しても run は続ける)"""
     try:
-        for level, msg in versions.report(cfg):
-            (log.warning if level == "WARNING" else log.info)("tools: %s", msg)
+        rep = versions.report(cfg)
     except Exception as e:  # noqa: BLE001
         log.warning("tools: 版を調べられない: %s", e)
+        return {"tools": [versions.self_report()], "db": ""}
+    for level, msg in rep:
+        (log.warning if level == "WARNING" else log.info)("tools: %s", msg)
+    msgs = [msg for _, msg in rep]
+    return {"tools": msgs[:-1], "db": msgs[-1]}
 
 
 def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dry_run=False,
@@ -275,10 +287,11 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
     warnings: list[str] = []
     timings: dict = {}
     skipped: list = []
+    vers: dict = {"tools": [], "db": ""}
     summary = {}
     try:
         host.log_summary()
-        log_versions(cfg)
+        vers = log_versions(cfg)
         fp = host.os_fingerprint()
         prev = st.get_meta("os_fingerprint")
         if prev and prev != fp and cfg["run"].get("rescan_on_os_change", True):
@@ -294,10 +307,11 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
             for u in units:
                 _tm(timings, u.id)["syft_skip"] = "--no-scan"
         st.set_meta("os_fingerprint", fp)
-        resolved, matched = match_phase(cfg, st, units, failed_groups, warnings, today, timings, skipped)
+        resolved, matched = match_phase(cfg, st, units, failed_groups, warnings, today, timings, skipped,
+                                        vers)
         warnings += stale_warnings(cfg, st, units)
         rp = build_report(cfg, st, resolved, warnings, today)
-        attach_run_info(cfg, rp, units, timings, skipped)
+        attach_run_info(cfg, rp, units, timings, skipped, vers)
         if cfg["assess"]["enabled"] if do_assess is None else do_assess:
             from . import assess
             try:
@@ -318,7 +332,7 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
         st.finish_run(rid, iso(now()), "failed", {"error": str(e)})
         if not no_notify:
             rp = notify.Report(host=cfg["host_label"], date=today, failed=str(e)[:300], warnings=warnings)
-            attach_run_info(cfg, rp, [], timings, skipped)
+            attach_run_info(cfg, rp, [], timings, skipped, vers)
             try:
                 send(cfg, st, rp, dry_run)
             except Exception:  # noqa: BLE001

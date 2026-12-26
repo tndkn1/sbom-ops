@@ -1,7 +1,7 @@
 package sbomops
 
-// syft / trivy の現行の版と GitHub Releases にある最新の版、trivy の脆弱性 DB の版を調べる
-// (run の開始時と `versions` で表示)。
+// sbomops 自身の版、syft / trivy の現行の版と GitHub Releases にある最新の版、trivy の脆弱性 DB の版を調べる
+// (run の開始時のログ・通知・`versions` で表示)。
 
 import (
 	"context"
@@ -15,6 +15,13 @@ import (
 	"strings"
 	"time"
 )
+
+// Version は Python 版の __version__ と同じ (spec/cases/versions.json で確かめる)。
+const Version = "0.1.0"
+
+// ビルド時に -ldflags "-X github.com/tndkn1/sbom-ops/go/internal/sbomops.buildCommit=... -X ...buildDate=..."
+// で埋め込む。なければ表示しない。
+var buildCommit, buildDate string
 
 type toolInfo struct {
 	name, repo string
@@ -138,8 +145,12 @@ func versionOutdated(cur, new string) bool {
 }
 
 // versionLine は (ログの水準 INFO|WARNING, 表示する文) を返す。
-func versionLine(name, cur, curErr, new, newErr string, checkLatest bool) (string, string) {
+// built はビルド日時 (版の JSON にあるものだけ。trivy は出さない)。
+func versionLine(name, cur, curErr, new, newErr string, checkLatest bool, built string) (string, string) {
 	s := fmt.Sprintf("%s: 現行 %s", name, orQ(cur))
+	if cur != "" && built != "" {
+		s += " (ビルド " + trivyTS(built) + ")"
+	}
 	if cur == "" {
 		s += " (" + curErr + ")"
 	}
@@ -163,7 +174,7 @@ func orQ(s string) string {
 	return s
 }
 
-// trivyTS は trivy の時刻 (2026-12-15T13:08:55.247745082Z) を分までにする。
+// trivyTS は trivy の時刻やビルド日時 (2026-12-15T13:08:55.247745082Z) を分までにする。
 func trivyTS(v any) string {
 	s, _ := v.(string)
 	if s == "" {
@@ -195,16 +206,30 @@ func dbLine(j map[string]any) string {
 	return fmt.Sprintf("trivy DB: v%s / 作成 %s / 取得 %s", v, trivyTS(db["UpdatedAt"]), trivyTS(db["DownloadedAt"]))
 }
 
+// selfLine は sbomops 自身の版。コミットとビルド日時は、ビルド時に埋め込まれたものだけ出す。
+func selfLine(version, impl, commit, built string) string {
+	s := fmt.Sprintf("sbomops: %s (%s 版)", version, impl)
+	if commit != "" {
+		s += " / コミット " + truncRunes(commit, 7)
+	}
+	if built != "" {
+		s += " / ビルド " + trivyTS(built)
+	}
+	return s
+}
+
+func selfReport() string { return selfLine(Version, "Go", buildCommit, buildDate) }
+
 // dbReport は今の trivy の脆弱性 DB の表示。
 func dbReport(cfg *Config) string {
 	j, _ := versionJSON(cfg, "trivy")
 	return dbLine(j)
 }
 
-// VersionReport は syft / trivy それぞれと trivy の脆弱性 DB の (水準, 文) を返す。
+// VersionReport は sbomops 自身・syft・trivy・trivy の脆弱性 DB の順に (水準, 文) を返す。
 func VersionReport(cfg *Config) [][2]string {
 	check := bool(cfg.Tools.CheckLatest)
-	var out [][2]string
+	out := [][2]string{{"INFO", selfReport()}}
 	var trivyJSON map[string]any
 	for _, t := range versionTools {
 		j, jerr := versionJSON(cfg, t.name)
@@ -216,19 +241,34 @@ func VersionReport(cfg *Config) [][2]string {
 		if check {
 			nv, nerr = latestVersion(t.repo)
 		}
-		lv, msg := versionLine(t.name, cur, cerr, nv, nerr, check)
+		built, _ := j["buildDate"].(string)
+		lv, msg := versionLine(t.name, cur, cerr, nv, nerr, check, built)
 		out = append(out, [2]string{lv, msg})
 	}
 	return append(out, [2]string{"INFO", dbLine(trivyJSON)})
 }
 
-// logVersions は syft / trivy の現行と最新の版をログに出す。
-func logVersions(cfg *Config) {
-	for _, x := range VersionReport(cfg) {
+// runVersions は通知に載せる版。DB は run の途中で更新されるので分けて持つ。
+type runVersions struct {
+	tools []string
+	db    string
+}
+
+// logVersions は sbomops・syft・trivy・脆弱性 DB の版をログに出し、通知用に返す。
+func logVersions(cfg *Config) runVersions {
+	var v runVersions
+	rep := VersionReport(cfg)
+	for i, x := range rep {
+		if i == len(rep)-1 {
+			v.db = x[1]
+		} else {
+			v.tools = append(v.tools, x[1])
+		}
 		if x[0] == "WARNING" {
 			logWarn("tools: %s", x[1])
 		} else {
 			logInfo("tools: %s", x[1])
 		}
 	}
+	return v
 }

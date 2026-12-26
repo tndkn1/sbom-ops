@@ -47,7 +47,8 @@ def report_from_json(c: dict):
         warnings=list(r.get("warnings") or []), reboot=r.get("reboot"),
         open_counts=dict(r.get("open_counts") or {}), assess=dict(r.get("assess") or {}),
         failed=r.get("failed"), timings=list(r.get("timings") or []),
-        skipped=[tuple(x) for x in r.get("skipped") or []])
+        skipped=[tuple(x) for x in r.get("skipped") or []],
+        versions=list(r.get("versions") or []))
 
 
 def render_slack(c: dict) -> dict:

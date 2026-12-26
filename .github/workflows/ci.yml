@@ -96,7 +96,7 @@ jobs:
             cat > /tmp/cmp-$impl.yaml <<EOF
           data_dir: /tmp/cmp-data-$impl
           secrets_file: ""
-          tools: {syft: $PWD/.tools/syft, trivy: $PWD/.tools/trivy}
+          tools: {syft: $PWD/.tools/syft, trivy: $PWD/.tools/trivy, check_latest: false}
           notify:
             suppress_file: ""
             policy: {min_severity: LOW, only_fixable: false, notify_reboot_required: false}
@@ -121,12 +121,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
+      - name: ビルド日時 (試験用と push 用で同じ値にする)
+        id: build
+        run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - name: build (amd64、試験用)
         uses: docker/build-push-action@v6
         with:
           context: .
           load: true
           tags: sbomops:test
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            BUILD_DATE=${{ steps.build.outputs.date }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: smoke (コンテナからホストを調べた結果が、ネイティブの Python 版と同じか)
@@ -144,14 +150,17 @@ jobs:
             - {id: disabled, type: dir, path: /x, enabled: false}
           EOF
           { echo "data_dir: /tmp/smoke-py"; echo 'secrets_file: ""'
-            echo "tools: {syft: $PWD/.tools/syft, trivy: $PWD/.tools/trivy}"; cat /tmp/targets.yaml; } > /tmp/py.yaml
-          { echo "data_dir: /var/lib/sbomops"; echo 'secrets_file: ""'; cat /tmp/targets.yaml; } > /tmp/ct.yaml
+            echo "tools: {syft: $PWD/.tools/syft, trivy: $PWD/.tools/trivy, check_latest: false}"; cat /tmp/targets.yaml; } > /tmp/py.yaml
+          { echo "data_dir: /var/lib/sbomops"; echo 'secrets_file: ""'
+            echo "tools: {check_latest: false}"; cat /tmp/targets.yaml; } > /tmp/ct.yaml
           bin/sbomops -c /tmp/py.yaml run --dry-run > /tmp/py.json
           docker volume create smoke-ct
           docker run --rm -v /:/host:ro -v smoke-ct:/var/lib/sbomops -v /tmp/ct.yaml:/etc/sbomops/config.yaml:ro \
             sbomops:test run --dry-run > /tmp/ct.json
           docker run --rm --entrypoint cat -v smoke-ct:/d sbomops:test /d/state.db > /tmp/ct.db
           python3 scripts/compare-impl.py /tmp/py.json /tmp/ct.json /tmp/smoke-py/state.db /tmp/ct.db
+          # コミットとビルド日時が埋め込まれていること
+          grep -q "コミット ${GITHUB_SHA::7} / ビルド 20" /tmp/ct.json
           # /host を付け忘れたら分かるエラーで止まること
           ! docker run --rm sbomops:test targets 2> /tmp/err.txt
           grep -q "host_root /host がない" /tmp/err.txt
@@ -179,5 +188,8 @@ jobs:
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            BUILD_DATE=${{ steps.build.outputs.date }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

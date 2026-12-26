@@ -18,7 +18,7 @@ sbomops targets      設定から展開したスキャン単位と、次回ス�
 sbomops findings     検出の一覧 (既定: 通知条件を満たす未解消のもの)
 sbomops assess       通知対象を AI (claude / codex) で評価して表示
 sbomops test-notify  テスト通知を送る (--dry-run でペイロードを表示するだけ)
-sbomops versions     syft / trivy の現行の版と最新の版 (GitHub Releases)、trivy の脆弱性 DB の版
+sbomops versions     sbomops の版、syft / trivy の現行の版と最新の版 (GitHub Releases)、trivy の脆弱性 DB の版
 """
 
 
@@ -124,13 +124,15 @@ def cmd_assess(a, cfg) -> int:
 
 
 def cmd_test_notify(a, cfg) -> int:
-    from . import notify
+    from . import notify, versions
     sample = {"key": "test", "unit": "os", "vuln_id": "CVE-0000-0000", "pkg": "example",
               "pkg_type": "ubuntu", "version": "1.0", "fixed": "1.1", "vstatus": "fixed",
               "severity": "HIGH", "title": "sbomops のテスト通知", "url": "", "location": "",
               "purl": "", "kev": 0, "epss": 0.02, "first_seen": dt.date.today().isoformat()}
     rp = notify.Report(host=cfg["host_label"], date=dt.date.today().isoformat(),
                        items=[(sample, "new")], warnings=["これはテスト通知です"])
+    if cfg["notify"]["policy"].get("report_versions", True):
+        rp.versions = [msg for _, msg in versions.report(cfg)]
     ns = notify.build(cfg)
     if not ns:
         if not a.dry_run:

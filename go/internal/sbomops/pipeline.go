@@ -134,7 +134,7 @@ func scanPhase(cfg *Config, st *Store, units []Unit, only map[string]bool, force
 
 // matchPhase は全単位を照合して状態 DB を更新し、(今回解消した key, 照合できた unit) を返す。
 func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bool, warnings *[]string,
-	day string, tm *timingMap, skipped *[]Skip) ([]string, map[string]bool, error) {
+	day string, tm *timingMap, skipped *[]Skip, vers *runVersions) ([]string, map[string]bool, error) {
 	data := cfg.DataDir
 	if err := UpdateTrivyDB(cfg, data); err != nil {
 		if dbs, _ := filepath.Glob(filepath.Join(data, "trivy-cache", "db", "*.db")); len(dbs) == 0 {
@@ -142,7 +142,8 @@ func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bo
 		}
 		*warnings = append(*warnings, "trivy DB を更新できず、前回の DB で照合: "+errText(err, 200))
 	}
-	logInfo("tools: %s", dbReport(cfg))
+	vers.db = dbReport(cfg) // 更新後の版
+	logInfo("tools: %s", vers.db)
 	upd := TrivyDBUpdatedAt(cfg, data)
 	if upd != "" {
 		if t, ok := ParseISO(upd); ok {
@@ -306,8 +307,8 @@ func buildReport(cfg *Config, st *Store, resolvedKeys, warnings []string, day st
 	return rp, nil
 }
 
-// attachRunInfo は対象ごとの所要時間と調査対象外にしたものを通知に載せる (設定で切れる)。
-func attachRunInfo(cfg *Config, rp *Report, units []Unit, tm *timingMap, skipped []Skip) {
+// attachRunInfo は対象ごとの所要時間・調査対象外にしたもの・道具の版を通知に載せる (設定で切れる)。
+func attachRunInfo(cfg *Config, rp *Report, units []Unit, tm *timingMap, skipped []Skip, vers runVersions) {
 	pol := cfg.Notify.Policy
 	if pol.ReportTimings {
 		inUnits := map[string]bool{}
@@ -334,6 +335,12 @@ func attachRunInfo(cfg *Config, rp *Report, units []Unit, tm *timingMap, skipped
 				seen[s] = true
 				rp.Skipped = append(rp.Skipped, s)
 			}
+		}
+	}
+	if pol.ReportVersions {
+		rp.Versions = append(rp.Versions, vers.tools...)
+		if vers.db != "" {
+			rp.Versions = append(rp.Versions, vers.db)
 		}
 	}
 }
@@ -448,20 +455,21 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 	tm := newTimingMap()
 	var skipped []Skip
 	var units []Unit
+	var vers runVersions
 
 	fail := func(e error) (int, error) {
 		logError("run 失敗: %v", e)
 		st.FinishRun(rid, ISO(Now()), "failed", map[string]string{"error": e.Error()})
 		if !o.NoNotify {
 			rp := &Report{Host: cfg.HostLabel, Date: day, Failed: truncRunes(e.Error(), 300), Warnings: warnings}
-			attachRunInfo(cfg, rp, nil, tm, skipped)
+			attachRunInfo(cfg, rp, nil, tm, skipped, vers)
 			sendReport(cfg, st, rp, o.DryRun)
 		}
 		return 2, nil
 	}
 
 	LogHostSummary()
-	logVersions(cfg)
+	vers = logVersions(cfg)
 	fp := OSFingerprint()
 	prev := st.GetMetaString("os_fingerprint")
 	force := o.Force
@@ -484,7 +492,7 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 		}
 	}
 	st.SetMeta("os_fingerprint", fp)
-	resolved, matched, err := matchPhase(cfg, st, units, failedGroups, &warnings, day, tm, &skipped)
+	resolved, matched, err := matchPhase(cfg, st, units, failedGroups, &warnings, day, tm, &skipped, &vers)
 	if err != nil {
 		return fail(err)
 	}
@@ -493,7 +501,7 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 	if err != nil {
 		return fail(err)
 	}
-	attachRunInfo(cfg, rp, units, tm, skipped)
+	attachRunInfo(cfg, rp, units, tm, skipped, vers)
 	doAssess := bool(cfg.Assess.Enabled)
 	if o.Assess != nil {
 		doAssess = *o.Assess

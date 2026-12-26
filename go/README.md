@@ -14,6 +14,9 @@ Go 1.27 以上。CGO は不要 (SQLite は modernc.org/sqlite)。
 ```sh
 cd go
 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o sbomops-go ./cmd/sbomops-go
+# コミットとビルド日時を通知と `versions` に出すなら、代わりに:
+pkg=github.com/tndkn1/sbom-ops/go/internal/sbomops
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X $pkg.buildCommit=$(git rev-parse HEAD) -X $pkg.buildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)" -o sbomops-go ./cmd/sbomops-go
 go test ./...      # spec/ の共通データでの試験 (偽の syft / trivy に python3 を使う)
 ```
 

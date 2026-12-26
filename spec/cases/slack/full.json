@@ -1,5 +1,5 @@
 {
-  "_doc": "新規・継続・KEV・EPSS・グループ化・AI 評価・解消・再起動・警告・調査時間・調査対象外をひと通り含む",
+  "_doc": "新規・継続・KEV・EPSS・グループ化・AI 評価・解消・再起動・警告・調査時間・調査対象外・バージョンをひと通り含む",
   "base_row": {
     "key": "",
     "unit": "os",
@@ -245,6 +245,12 @@
         "venv: /smb/share/.venv",
         "パスがない"
       ]
+    ],
+    "versions": [
+      "sbomops: 0.1.0 (Go 版) / コミット e06c3be / ビルド 2026-12-20 10:30 UTC",
+      "syft: 現行 1.57.2 (ビルド 2026-11-16 19:59 UTC) / 最新 1.58.0 (更新あり)",
+      "trivy: 現行 0.77.0 / 最新 ? (取得できない: <urlopen error timed out>)",
+      "trivy DB: v2 / 作成 2026-11-23 13:08 UTC / 取得 2026-11-23 18:00 UTC"
     ]
   },
   "want": {
@@ -308,6 +314,16 @@
         "text": {
           "type": "mrkdwn",
           "text": ":arrows_counterclockwise: 再起動待ち: reboot-required (libc6, linux-image-7.0.0-45-generic)\n:warning: スキャン失敗: opt: syft 失敗 (timeout)\n:warning: trivy DB が古い (2026-11-01T00:00:00Z)\n"
+        }
+      },
+      {
+        "type": "divider"
+      },
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*バージョン*\nsbomops: 0.1.0 (Go 版) / コミット e06c3be / ビルド 2026-12-20 10:30 UTC\nsyft: 現行 1.57.2 (ビルド 2026-11-16 19:59 UTC) / 最新 1.58.0 (更新あり)\ntrivy: 現行 0.77.0 / 最新 ? (取得できない: &lt;urlopen error timed out&gt;)\ntrivy DB: v2 / 作成 2026-11-23 13:08 UTC / 取得 2026-11-23 18:00 UTC\n"
         }
       },
       {

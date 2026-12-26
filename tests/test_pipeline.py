@@ -125,6 +125,15 @@ class PipelineTest(unittest.TestCase):
         self.assertTrue(t["syft_skip"].startswith("周期内"))
         self.assertTrue(t["trivy"]["ok"])
 
+    def test_versions_show_db_after_update(self):
+        cfg = self.cfg()
+        self.set_version("1.0")
+        with mock.patch("sbomops.versions.db_report", return_value="trivy DB: 更新後"):
+            self.assertEqual(pipeline.run(cfg), 0)
+        v = self.sent[-1].versions
+        self.assertEqual([x.split(":")[0] for x in v], ["sbomops", "syft", "trivy", "trivy DB"])
+        self.assertEqual(v[-1], "trivy DB: 更新後")
+
     def test_timings_can_be_disabled(self):
         cfg = self.cfg(report_timings=False, report_skipped=False)
         self.set_version("1.0")

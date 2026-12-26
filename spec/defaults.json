@@ -62,7 +62,8 @@
         "max_items": 30,
         "group_by_package": true,
         "report_timings": true,
-        "report_skipped": true
+        "report_skipped": true,
+        "report_versions": true
       },
       "suppress_file": "/etc/sbomops/accepted.tsv",
       "slack": {

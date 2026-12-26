@@ -137,6 +137,7 @@ type Policy struct {
 	GroupByPackage       PyBool       `json:"group_by_package"`
 	ReportTimings        PyBool       `json:"report_timings"`
 	ReportSkipped        PyBool       `json:"report_skipped"`
+	ReportVersions       PyBool       `json:"report_versions"`
 }
 
 type AlwaysNotify struct {
