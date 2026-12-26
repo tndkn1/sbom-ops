@@ -40,4 +40,8 @@ sbomops で下した設計上の判断を、1 件 1 ファイルで残す。コ�
 | [0007](0007-daily-refresh-of-vulnerability-data.md) | 脆弱性の情報 (trivy DB・KEV・EPSS) を日次で必ず更新する | 採用 |
 | [0008](0008-versions-in-notification.md) | 通知に sbomops・syft・trivy・脆弱性 DB の版を載せる | 採用 |
 | [0009](0009-no-error-detail-in-notification.md) | 通知にエラーの詳細を載せず、ログにだけ残す | 採用 |
-| [0010](0010-hash-suffix-for-ambiguous-unit-names.md) | 区別できなくなる単位名には、元の名前のハッシュを付ける | 採用 |
+| [0010](0010-assessment.md) | 起動経路と評価結果の読み込みを保護する | 採用 |
+| [0011](0011-targets.md) | 保存名が重複した対象の更新を止める | 採用 |
+| [0012](0012-slack.md) | Slack に表示した検出だけを通知済みにする | 採用 |
+| [0013](0013-feeds.md) | KEV と EPSS の保存前に検証し、代替利用に期限を設ける | 採用 |
+| [0015](0015-hash-suffix-for-ambiguous-unit-names.md) | 区別できなくなる単位名には、元の名前のハッシュを付ける | 採用 |

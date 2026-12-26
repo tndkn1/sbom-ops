@@ -40,6 +40,7 @@ type Timing struct {
 }
 
 type Report struct {
+	Displayed  []string // 実際に本文に載せた検出の key
 	Host       string
 	Date       string
 	Items      []Item
@@ -331,15 +332,24 @@ func timingLine(t *Timing) string {
 	return "`" + esc(t.Unit) + "`  " + stepText("syft", t.Syft, skip) + " / " + stepText("trivy", t.Trivy, "未実行")
 }
 
-func chunks(lines []string) []string {
+func chunks(lines []string) []string { return chunkPositions(lines, nil) }
+
+func chunkPositions(lines []string, positions *[]int) []string {
 	var out []string
 	cur := ""
 	curLen := 0
 	for _, ln := range lines {
 		l := runeLen(ln)
+		if l >= maxText {
+			ln = truncRunes(ln, maxText-2) + "…"
+			l = maxText - 1
+		}
 		if curLen+l+1 > maxText && cur != "" {
 			out = append(out, cur)
 			cur, curLen = "", 0
+		}
+		if positions != nil {
+			*positions = append(*positions, len(out))
 		}
 		cur += ln + "\n"
 		curLen += l + 1
@@ -427,11 +437,30 @@ func (n *SlackNotifier) Render(rp *Report) SlackPayload {
 		}
 	}
 	var lines []string
+	var keys [][]string
+	var positions []int
 	for i, g := range glist {
 		if i >= maxn {
 			break
 		}
-		lines = append(lines, groupLine(g, rp.Assess))
+		line := groupLine(g, rp.Assess)
+		var shown []string
+		for _, it := range g[:min(len(g), 4)] {
+			shown = append(shown, it.Row.Key)
+		}
+		if runeLen(line) >= maxText {
+			var ids []string
+			for _, it := range g[:len(shown)] {
+				ids = append(ids, esc(it.Row.VulnID))
+			}
+			prefix := strings.Join(ids, ", ")
+			if runeLen(prefix) > maxText-2 {
+				shown = nil
+			}
+			line = prefix + " — " + esc(g[0].Row.Pkg) + where(g[0].Row)
+		}
+		keys = append(keys, shown)
+		lines = append(lines, line)
 	}
 	if len(glist) > maxn {
 		rest := 0
@@ -440,7 +469,8 @@ func (n *SlackNotifier) Render(rp *Report) SlackPayload {
 		}
 		lines = append(lines, fmt.Sprintf("…ほか %d 件 (`sbomops findings` で一覧)", rest))
 	}
-	for _, c := range chunks(lines) {
+	start := len(blocks)
+	for _, c := range chunkPositions(lines, &positions) {
 		blocks = append(blocks, section(c))
 	}
 
@@ -507,6 +537,16 @@ func (n *SlackNotifier) Render(rp *Report) SlackPayload {
 		blocks = append(blocks, Block{Type: "divider"})
 		for _, c := range chunks(tl) {
 			blocks = append(blocks, section(c))
+		}
+	}
+	limit := len(blocks)
+	if limit > maxBlocks {
+		limit = maxBlocks - 1
+	}
+	rp.Displayed = nil
+	for i, ks := range keys {
+		if start+positions[i] < limit {
+			rp.Displayed = append(rp.Displayed, ks...)
 		}
 	}
 	if len(blocks) > maxBlocks {

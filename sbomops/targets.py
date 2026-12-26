@@ -1,13 +1,17 @@
 """スキャン対象の展開 (path_glob / running-images を具体的な単位に分ける) と実行周期の判定"""
 from __future__ import annotations
 
+from collections import Counter
 import fnmatch
 import glob
 import os
 from dataclasses import dataclass, field
 
 from . import host
-from .util import parse_duration, parse_size, strip_urls, unique_names, log
+from .util import parse_duration, parse_size, strip_urls, unique_name, unique_names, log
+
+
+ID_COLLISION = "対象 ID が重複"
 
 
 @dataclass
@@ -122,7 +126,17 @@ def expand(cfg: dict, with_images: bool = True,
                                   every, maxrt, mem, args, digest=iid))
         elif tp == "running-images":
             failed.add(t["id"])
-    return units, failed
+    # DB の ID と保存先 (unique_name) の両方を守る。ハッシュで区別しても重なるものは、どちらも更新しない。
+    counts = Counter(unique_name(u.id) for u in units)
+    valid = []
+    for u in units:
+        if counts[unique_name(u.id)] > 1:
+            failed.add(u.group)
+            skipped.append((u.id, ID_COLLISION))
+            log.warning("対象 ID が重複: %s", u.id)
+        else:
+            valid.append(u)
+    return valid, failed
 
 
 def _flag_ex(ex: list[str]) -> list[str]:

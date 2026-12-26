@@ -283,7 +283,7 @@ class ScenarioSpecTest(unittest.TestCase):
             sent = []
             with mock.patch.dict(os.environ, {"FAKE_STATE": state}), \
                     mock.patch("sbomops.notify.slack.SlackNotifier.send",
-                               lambda _s, rp, dry_run=False: sent.append(rp)):
+                               lambda _s, rp, dry_run=False: (_s.render(rp), sent.append(rp))):
                 for i, step in enumerate(sc["steps"]):
                     step = _subst(step, m)
                     ctx = f"step {i}: {step}"

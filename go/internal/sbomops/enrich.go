@@ -3,6 +3,7 @@ package sbomops
 // KEV (CISA) と EPSS (FIRST) を取得してキャッシュする。取得に失敗したら前回のキャッシュを使う。
 
 import (
+	"bytes"
 	"compress/gzip"
 	"encoding/csv"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -18,10 +20,40 @@ import (
 
 const userAgent = "sbomops/1.0"
 
-func fetchCached(url, path string, maxAge int64) string {
-	if st, err := os.Stat(path); err == nil && time.Since(st.ModTime()).Seconds() < float64(maxAge) {
-		return path
+const maxFeed = 64 << 20
+
+var feedCVE = regexp.MustCompile(`^CVE-[0-9]{4}-[0-9]{4,}$`)
+
+func readFeed(r io.Reader, limit int64) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if int64(len(b)) > limit {
+		return nil, fmt.Errorf("フィードが大きすぎる")
 	}
+	return b, err
+}
+
+func fetchCached[T any](name, url, path string, maxAge int64, parse func([]byte) map[string]T, warnings *[]string) map[string]T {
+	var cached map[string]T
+	var modified time.Time
+	valid := func() bool {
+		age := time.Since(modified).Seconds()
+		return age >= 0 && age < float64(maxAge)+86400
+	}
+	if f, err := os.Open(path); err == nil {
+		if st, err := f.Stat(); err == nil {
+			modified = st.ModTime()
+			if valid() {
+				if b, err := readFeed(f, maxFeed); err == nil {
+					cached = parse(b)
+				}
+			}
+		}
+		f.Close()
+		if cached != nil && time.Since(modified).Seconds() < float64(maxAge) {
+			return cached
+		}
+	}
+	var result map[string]T
 	err := func() error {
 		req, err := http.NewRequest("GET", url, nil)
 		if err != nil {
@@ -37,21 +69,47 @@ func fetchCached(url, path string, maxAge int64) string {
 		if resp.StatusCode != 200 {
 			return fmt.Errorf("HTTP %d", resp.StatusCode)
 		}
-		b, err := io.ReadAll(resp.Body)
+		b, err := readFeed(resp.Body, maxFeed)
 		if err != nil {
 			return err
+		}
+		result = parse(b)
+		if result == nil {
+			return fmt.Errorf("フィードが不正")
 		}
 		return AtomicWrite(path, b, 0o644)
 	}()
 	if err == nil {
-		return path
+		return result
 	}
-	if exists(path) {
-		logWarn("取得失敗のため前回のキャッシュを使う: %s (%v)", url, err)
-		return path
+	msg := name + " 更新失敗 (前回のキャッシュを使用)"
+	if cached == nil || !valid() {
+		cached = nil
+		msg = name + " 更新失敗 (利用可能なデータなし)"
 	}
-	logWarn("取得失敗: %s (%v)", url, err)
-	return ""
+	*warnings = append(*warnings, msg)
+	logWarn("%s", msg)
+	return cached
+}
+
+func parseKEV(b []byte) map[string]bool {
+	var v struct {
+		Count           *int `json:"count"`
+		Vulnerabilities []struct {
+			CveID string `json:"cveID"`
+		} `json:"vulnerabilities"`
+	}
+	if json.Unmarshal(b, &v) != nil || len(v.Vulnerabilities) == 0 || (v.Count != nil && *v.Count != len(v.Vulnerabilities)) {
+		return nil
+	}
+	ids := map[string]bool{}
+	for _, x := range v.Vulnerabilities {
+		if !feedCVE.MatchString(x.CveID) {
+			return nil
+		}
+		ids[x.CveID] = true
+	}
+	return ids
 }
 
 type Enricher struct {
@@ -69,45 +127,24 @@ func NewEnricher(cfg *Config, dataDir string) *Enricher {
 	}
 	en := &Enricher{KEV: map[string]bool{}, EPSS: map[string]float64{}}
 	if e.KEV {
-		if p := fetchCached(e.KEVURL, filepath.Join(d, "kev.json"), age); p != "" {
-			var v struct {
-				Vulnerabilities []struct {
-					CveID string `json:"cveID"`
-				} `json:"vulnerabilities"`
-			}
-			if b, err := os.ReadFile(p); err == nil && json.Unmarshal(b, &v) == nil {
-				for _, x := range v.Vulnerabilities {
-					en.KEV[x.CveID] = true
-				}
-			}
-		} else {
-			en.Warnings = append(en.Warnings, "KEV リストを取得できない")
-		}
+		en.KEV = fetchCached("KEV", e.KEVURL, filepath.Join(d, "kev.json"), age, parseKEV, &en.Warnings)
 	}
 	if e.EPSS {
-		if p := fetchCached(e.EPSSURL, filepath.Join(d, "epss.csv.gz"), age); p != "" {
-			en.loadEPSS(p)
-		} else {
-			en.Warnings = append(en.Warnings, "EPSS を取得できない")
-		}
+		en.EPSS = fetchCached("EPSS", e.EPSSURL, filepath.Join(d, "epss.csv.gz"), age, parseEPSS, &en.Warnings)
 	}
 	logInfo("enrich: KEV %d 件, EPSS %d 件", len(en.KEV), len(en.EPSS))
 	return en
 }
 
-func (en *Enricher) loadEPSS(p string) {
-	f, err := os.Open(p)
+func parseEPSS(data []byte) map[string]float64 {
+	gz, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
-		return
+		return nil
 	}
-	defer f.Close()
-	gz, err := gzip.NewReader(f)
+	defer gz.Close()
+	b, err := readFeed(gz, 128<<20)
 	if err != nil {
-		return
-	}
-	b, err := io.ReadAll(gz)
-	if err != nil {
-		return
+		return nil
 	}
 	var lines []string
 	for _, l := range strings.Split(string(b), "\n") {
@@ -119,7 +156,7 @@ func (en *Enricher) loadEPSS(p string) {
 	r.FieldsPerRecord = -1
 	recs, err := r.ReadAll()
 	if err != nil || len(recs) == 0 {
-		return
+		return nil
 	}
 	ci, ei := -1, -1
 	for i, h := range recs[0] {
@@ -131,16 +168,23 @@ func (en *Enricher) loadEPSS(p string) {
 		}
 	}
 	if ci < 0 || ei < 0 {
-		return
+		return nil
 	}
+	scores := map[string]float64{}
 	for _, row := range recs[1:] {
-		if len(row) <= ci || len(row) <= ei {
-			continue
+		if len(row) <= ci || len(row) <= ei || !feedCVE.MatchString(row[ci]) {
+			return nil
 		}
-		if v, err := strconv.ParseFloat(row[ei], 64); err == nil {
-			en.EPSS[row[ci]] = v
+		v, err := strconv.ParseFloat(row[ei], 64)
+		if err != nil || !(v >= 0 && v <= 1) {
+			return nil
 		}
+		scores[row[ci]] = v
 	}
+	if len(scores) == 0 {
+		return nil
+	}
+	return scores
 }
 
 // Apply は KEV / EPSS を検出に付ける (VendorIDs の CVE 別名も見る)。

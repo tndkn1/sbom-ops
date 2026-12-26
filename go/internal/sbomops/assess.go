@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/user"
@@ -18,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 const assessPrompt = `あなたはサーバ運用のセキュリティ担当です。以下は {os} のホストで SBOM (syft) と trivy が検出した脆弱性です。
@@ -93,10 +96,38 @@ func runAs(cmd []string, username string) ([]string, []string, error) {
 		}
 		env := []string{"HOME=" + u.HomeDir, "USER=" + username, "LOGNAME=" + username,
 			"PATH=" + u.HomeDir + "/.local/bin:/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8"}
-		full := append([]string{"runuser", "-u", username, "--", "env", "-i"}, env...)
+		full := append([]string{"/usr/sbin/runuser", "-u", username, "--", "/usr/bin/env", "-i"}, env...)
 		return append(full, cmd...), env, nil
 	}
 	return cmd, os.Environ(), nil
+}
+
+func readOutput(dir *os.File, uid int, fallback string) (string, error) {
+	fd, err := unix.Openat(int(dir.Fd()), "out.txt", unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
+	if errors.Is(err, unix.ENOENT) {
+		return fallback, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	f := os.NewFile(uintptr(fd), "out.txt")
+	defer f.Close()
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return "", err
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFREG || int(st.Uid) != uid || st.Nlink != 1 {
+		return "", errors.New("評価結果のファイルが不正")
+	}
+	const limit = 1 << 20
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return "", err
+	}
+	if len(b) > limit {
+		return "", errors.New("評価結果が 1 MiB を超過")
+	}
+	return string(b), nil
 }
 
 func extractJSON(text string) ([]map[string]any, error) {
@@ -211,10 +242,23 @@ func RunAssess(cfg *Config, st *Store, rows []*Finding, limit int) (map[string]*
 	if err != nil {
 		return nil, err
 	}
-	if a.RunAs != "" && os.Geteuid() == 0 {
-		if u, err := user.Lookup(a.RunAs); err == nil {
-			uid, _ := strconv.Atoi(u.Uid)
-			os.Chown(td, uid, -1)
+	dir, err := os.Open(td)
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	uid := os.Geteuid()
+	if a.RunAs != "" && uid == 0 {
+		u, err := user.Lookup(a.RunAs)
+		if err != nil {
+			return nil, err
+		}
+		uid, err = strconv.Atoi(u.Uid)
+		if err != nil {
+			return nil, err
+		}
+		if err := dir.Chown(uid, -1); err != nil {
+			return nil, err
 		}
 	}
 	logInfo("assess: %s で %d 件を評価", a.Engine, len(todo))
@@ -230,10 +274,6 @@ func RunAssess(cfg *Config, st *Store, rows []*Finding, limit int) (map[string]*
 	var so, se strings.Builder
 	c.Stdout, c.Stderr = &so, &se
 	runErr := c.Run()
-	text := so.String()
-	if b, err := os.ReadFile(out); err == nil {
-		text = string(b)
-	}
 	if runErr != nil {
 		msg := se.String()
 		if msg == "" {
@@ -244,6 +284,10 @@ func RunAssess(cfg *Config, st *Store, rows []*Finding, limit int) (map[string]*
 			rc = ee.ExitCode()
 		}
 		return nil, fmt.Errorf("%s 失敗 (rc=%d): %s", a.Engine, rc, tailRunes(msg, 300))
+	}
+	text, err := readOutput(dir, uid, so.String())
+	if err != nil {
+		return nil, err
 	}
 	ans, err := extractJSON(text)
 	if err != nil {
