@@ -11,7 +11,7 @@ import time
 from . import host, match, notify, policy, scan, targets, versions
 from .enrich import Enricher
 from .store import Store
-from .util import fmt_duration, iso, log, now, parse_duration, parse_iso
+from .util import fmt_duration, iso, log, now, parse_duration, parse_iso, strip_urls
 
 
 class Locked(Exception):
@@ -269,7 +269,7 @@ def log_versions(cfg: dict) -> dict:
     try:
         rep = versions.report(cfg)
     except Exception as e:  # noqa: BLE001
-        log.warning("tools: 版を調べられない: %s", versions.strip_urls(str(e)))
+        log.warning("tools: 版を調べられない: %s", strip_urls(str(e)))
         return {"tools": [versions.self_report()], "db": ""}
     for level, msg in rep:
         (log.warning if level == "WARNING" else log.info)("tools: %s", msg)

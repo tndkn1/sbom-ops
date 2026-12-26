@@ -5,9 +5,11 @@ package sbomops
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -543,12 +545,17 @@ func (n *SlackNotifier) Send(rp *Report, dryRun bool) error {
 	c := &http.Client{Timeout: time.Duration(timeout) * time.Second}
 	resp, err := c.Post(url, "application/json", bytes.NewReader(body))
 	if err != nil {
-		return err
+		// エラーの文はログに出る。*url.Error は宛先の URL 全体を含むので、中身だけにする
+		var ue *neturl.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		return fmt.Errorf("Slack に送れない: %s", hideURL(err.Error(), url))
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(resp.Body)
 	if t := strings.TrimSpace(string(b)); resp.StatusCode != 200 || (t != "ok" && t != "") {
-		return fmt.Errorf("Slack 応答: %d %s", resp.StatusCode, truncRunes(string(b), 200))
+		return fmt.Errorf("Slack 応答: %d %s", resp.StatusCode, truncRunes(hideURL(string(b), url), 200))
 	}
 	return nil
 }

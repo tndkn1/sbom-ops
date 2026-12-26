@@ -10,7 +10,7 @@ import urllib.request
 
 from . import __version__
 from .scan import find_tool
-from .util import log
+from .util import log, strip_urls
 
 UA = "sbomops/1.0"
 # (名前, GitHub のリポジトリ, その JSON で版が入っているキー)
@@ -19,11 +19,6 @@ TOOLS = [
     ("trivy", "aquasecurity/trivy", "Version"),
 ]
 LATEST_URL = "https://api.github.com/repos/{repo}/releases/latest"
-
-
-def strip_urls(s: str) -> str:
-    """URL の :// より後ろを伏せる (認証情報やトークンを含むことがある)"""
-    return re.sub(r"://[^ \t\r\n]+", "://***", s)
 
 
 def _log_detail(what: str, e: Exception) -> None:

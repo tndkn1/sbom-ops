@@ -89,6 +89,21 @@ def safe_name(s: str) -> str:
     return re.sub(r"[^A-Za-z0-9._@+-]+", "_", s).strip("_") or "_"
 
 
+def strip_urls(s: str) -> str:
+    """URL の :// より後ろを伏せる (認証情報やトークンを含むことがある)"""
+    return re.sub(r"://[^ \t\r\n]+", "://***", s)
+
+
+def hide_url(s: str, url: str) -> str:
+    """s から秘密の url を伏せる。スキームのない形やパスだけの形も伏せる"""
+    tail = url.split("://", 1)[-1]
+    path = tail[tail.find("/"):] if "/" in tail else ""
+    for x in (url, tail, path):
+        if len(x) > 1:
+            s = s.replace(x, "***")
+    return strip_urls(s)
+
+
 def setup_logging(verbose: bool = False, logfile: str | None = None) -> None:
     fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%dT%H:%M:%S")
     root = logging.getLogger("sbomops")

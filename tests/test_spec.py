@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from sbomops import __version__, cli, config, match, notify, pipeline, policy, store, targets, versions  # noqa: E402
 from sbomops.notify.slack import SlackNotifier  # noqa: E402
 from sbomops.store import Store  # noqa: E402
-from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name  # noqa: E402
+from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name, strip_urls  # noqa: E402
 from tests import fake_tools  # noqa: E402
 from tests.spec_support import SPEC, load, merge, render_slack  # noqa: E402
 
@@ -95,7 +95,7 @@ class VersionsSpecTest(unittest.TestCase):
 
     def test_strip_urls(self):
         for s, want in self.c["strip_urls"]:
-            self.assertEqual(versions.strip_urls(s), want)
+            self.assertEqual(strip_urls(s), want)
 
     def test_error_detail_not_in_slack(self):
         """失敗の詳細 (URL・実行パス) を通知に載せない。ログには URL を伏せて残す"""
