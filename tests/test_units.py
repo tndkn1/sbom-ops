@@ -215,8 +215,18 @@ class SlackTest(unittest.TestCase):
         text = "\n".join(b["text"]["text"] for b in n.render(rp)["blocks"] if b["type"] == "section")
         self.assertIn("*調査対象外*", text)
         self.assertIn("`off` 無効 (enabled: false)", text)
+        self.assertRegex(text, r"\*調査時間\* \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d \(83s\) / 2 対象 \(syft 1 / trivy 1\)")
         self.assertRegex(text, r"`os`  syft \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d \(75s\) / :x: trivy .*\(3s\)")
-        self.assertIn("`opt`  syft 周期内 (前回 11/20) / trivy 未実行", text)
+        self.assertNotIn("`opt`", text)   # 失敗していない対象は個別に出さない
+
+    def test_timings_do_not_grow_with_targets(self):
+        """対象が増えても、調査時間の欄は長くならない (#13)"""
+        ok = {"start": 0, "end": 5, "sec": 5, "ok": True}
+        n = SlackNotifier({}, dict(config.DEFAULTS["notify"]["policy"]))
+        for step, lines in ((ok, 1), (dict(ok, ok=False), 7), (None, 1)):
+            tm = [{"unit": f"u{i}", "syft": step, "syft_skip": None, "trivy": None} for i in range(96)]
+            last = n.render(Report(host="h", date="2026-01-01", timings=tm))["blocks"][-1]["text"]["text"]
+            self.assertEqual(last.count("\n"), lines, last)
 
     def test_webhook_url_not_in_error(self):
         """送信の失敗はログに出るので、Webhook の URL (秘密) を例外の文に含めない"""

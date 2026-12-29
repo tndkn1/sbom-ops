@@ -85,6 +85,7 @@ var (
 const (
 	maxText   = 2900 // section の text は 3000 文字まで
 	maxBlocks = 48   // 1 メッセージ 50 ブロックまで
+	maxFailed = 5    // 調査時間の欄に個別に出す失敗の数
 )
 
 type TextObj struct {
@@ -332,6 +333,50 @@ func timingLine(t *Timing) string {
 	return "`" + esc(t.Unit) + "`  " + stepText("syft", t.Syft, skip) + " / " + stepText("trivy", t.Trivy, "未実行")
 }
 
+// timingLines は全体を 1 行にまとめ、失敗した対象だけを個別に出す (対象の数だけ通知が長くなるのを防ぐ)。
+func timingLines(timings []*Timing) []string {
+	var start, end float64
+	ran, syft, trivy := false, 0, 0
+	var failed []*Timing
+	for _, t := range timings {
+		if t.Syft != nil {
+			syft++
+		}
+		if t.Trivy != nil {
+			trivy++
+		}
+		ng := false
+		for _, st := range []*Step{t.Syft, t.Trivy} {
+			if st == nil {
+				continue
+			}
+			if !ran || st.Start < start {
+				start = st.Start
+			}
+			if !ran || st.End > end {
+				end = st.End
+			}
+			ran = true
+			ng = ng || !st.OK
+		}
+		if ng {
+			failed = append(failed, t)
+		}
+	}
+	span := "実行なし"
+	if ran {
+		span = fmt.Sprintf("%s〜%s (%s)", hms(start), hms(end), FmtDuration(end-start))
+	}
+	out := []string{fmt.Sprintf("*調査時間* %s / %d 対象 (syft %d / trivy %d)", span, len(timings), syft, trivy)}
+	for _, t := range failed[:min(len(failed), maxFailed)] {
+		out = append(out, timingLine(t))
+	}
+	if len(failed) > maxFailed {
+		out = append(out, fmt.Sprintf("…ほか失敗 %d 対象", len(failed)-maxFailed))
+	}
+	return out
+}
+
 func chunks(lines []string) []string { return chunkPositions(lines, nil) }
 
 func chunkPositions(lines []string, positions *[]int) []string {
@@ -530,12 +575,8 @@ func (n *SlackNotifier) Render(rp *Report) SlackPayload {
 		}
 	}
 	if len(rp.Timings) > 0 {
-		tl := []string{"*調査時間* (開始〜終了)"}
-		for _, t := range rp.Timings {
-			tl = append(tl, timingLine(t))
-		}
 		blocks = append(blocks, Block{Type: "divider"})
-		for _, c := range chunks(tl) {
+		for _, c := range chunks(timingLines(rp.Timings)) {
 			blocks = append(blocks, section(c))
 		}
 	}

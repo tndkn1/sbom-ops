@@ -333,7 +333,7 @@
         "type": "section",
         "text": {
           "type": "mrkdwn",
-          "text": "*調査時間* (開始〜終了)\n`os`  syft 03:00:05〜03:00:19 (14s) / trivy 03:15:05〜03:15:11 (6s)\n`usr-local`  syft 周期内 (前回 11/20) / trivy 03:15:11〜03:15:14 (3s)\n`opt`  :x: syft 03:00:19〜05:00:19 (2.0h) / trivy 未実行\n`proj:home-a-app`  syft 時間切れで次回 / :x: trivy 03:15:14〜03:18:20 (3m)\n"
+          "text": "*調査時間* 03:00:05〜05:00:19 (2.0h) / 4 対象 (syft 2 / trivy 3)\n`opt`  :x: syft 03:00:19〜05:00:19 (2.0h) / trivy 未実行\n`proj:home-a-app`  syft 時間切れで次回 / :x: trivy 03:15:14〜03:18:20 (3m)\n"
         }
       }
     ]

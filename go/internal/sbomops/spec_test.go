@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -817,11 +818,22 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 		case step["run"] != nil:
 			r := step["run"].(map[string]any)
 			before := len(sent)
+			var logs bytes.Buffer
+			savedLog := logger
+			logger = log.New(io.MultiWriter(&logs, savedLog.Writer()), "", 0)
 			rc, err := Run(cfg, RunOptions{Force: r["force"] == true, NoScan: r["no_scan"] == true})
+			logger = savedLog
 			if err != nil {
 				t.Fatalf("%s: %v", ctx, err)
 			}
 			exp := step["expect"].(map[string]any)
+			if want, ok := exp["log"]; ok {
+				for _, re := range strList(want) {
+					if !regexp.MustCompile(re).MatchString(logs.String()) {
+						t.Errorf("%s: ログに %q がない: %s", ctx, re, logs.String())
+					}
+				}
+			}
 			checkExpect(t, ctx, exp, rc, sent[before:])
 			if want, ok := exp["sbom_dirs"].(float64); ok {
 				st, err := OpenDataStore(cfg)

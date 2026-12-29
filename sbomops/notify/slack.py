@@ -15,6 +15,7 @@ SEV_ICON = {"CRITICAL": ":red_circle:", "HIGH": ":large_orange_circle:", "MEDIUM
 SEV_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
 MAX_TEXT = 2900      # section の text は 3000 文字まで
 MAX_BLOCKS = 48      # 1 メッセージ 50 ブロックまで
+MAX_FAILED = 5       # 調査時間の欄に個別に出す失敗の数
 
 
 def _vkey(v: str):
@@ -95,6 +96,24 @@ def _step(name: str, t: dict | None, skip: str | None = None) -> str:
 def _timing_line(t: dict) -> str:
     return (f"`{_esc(t['unit'])}`  " + _step("syft", t["syft"], t.get("syft_skip"))
             + " / " + _step("trivy", t["trivy"], "未実行"))
+
+
+def _timing_lines(timings: list[dict]) -> list[str]:
+    """全体を 1 行にまとめ、失敗した対象だけを個別に出す (対象の数だけ通知が長くなるのを防ぐ)"""
+    steps = [t[k] for t in timings for k in ("syft", "trivy") if t[k]]
+    s = "*調査時間* "
+    if steps:
+        start, end = min(x["start"] for x in steps), max(x["end"] for x in steps)
+        s += f"{_hms(start)}〜{_hms(end)} ({fmt_duration(end - start)})"
+    else:
+        s += "実行なし"
+    syft, trivy = (sum(1 for t in timings if t[k]) for k in ("syft", "trivy"))
+    s += f" / {len(timings)} 対象 (syft {syft} / trivy {trivy})"
+    failed = [t for t in timings if any(t[k] and not t[k]["ok"] for k in ("syft", "trivy"))]
+    out = [s] + [_timing_line(t) for t in failed[:MAX_FAILED]]
+    if len(failed) > MAX_FAILED:
+        out.append(f"…ほか失敗 {len(failed) - MAX_FAILED} 対象")
+    return out
 
 
 def _chunks(lines: list[str], positions: list[int] | None = None) -> list[str]:
@@ -200,7 +219,7 @@ class SlackNotifier(Notifier):
                 blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": c}})
         if rp.timings:
             blocks.append({"type": "divider"})
-            for c in _chunks(["*調査時間* (開始〜終了)"] + [_timing_line(t) for t in rp.timings]):
+            for c in _chunks(_timing_lines(rp.timings)):
                 blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": c}})
         limit = MAX_BLOCKS - 1 if len(blocks) > MAX_BLOCKS else len(blocks)
         rp.displayed = [key for pos, group_keys in zip(positions, keys)

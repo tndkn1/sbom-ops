@@ -140,11 +140,11 @@ def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: 
         t0 = time.time()
         try:
             out = match.match_unit(cfg, u.id, sbom, data, today)
-            _tm(timings, u.id)["trivy"] = _timing(t0, time.time(), True)
+            tr = _tm(timings, u.id)["trivy"] = _timing(t0, time.time(), True)
             recs = match.normalize(u.id, u.root, out, sbom)
         except Exception as e:  # noqa: BLE001
-            log.error("match %s 失敗: %s", u.id, strip_urls(str(e)))
-            _tm(timings, u.id)["trivy"] = _timing(t0, time.time(), False)
+            tr = _tm(timings, u.id)["trivy"] = _timing(t0, time.time(), False)
+            log.error("match %s 失敗 (trivy %s): %s", u.id, fmt_duration(tr["sec"]), strip_urls(str(e)))
             st.upsert_unit(u.id, last_match_status="failed")
             warnings.append(f"照合失敗: {u.id}{SEE_LOG}")
             continue
@@ -161,7 +161,8 @@ def match_phase(cfg: dict, st: Store, units, failed_groups: set[str], warnings: 
         st.upsert_unit(u.id, every=u.every,
                        last_match_ts=time.time(), last_match_status="ok")
         matched.add(u.id)
-        log.info("match %s: %d 件 (新規 %d, 解消 %d)", u.id, len(recs), len(new), len(resolved))
+        log.info("match %s: %d 件 (新規 %d, 解消 %d), trivy %s", u.id, len(recs), len(new), len(resolved),
+                 fmt_duration(tr["sec"]))
 
     # 設定から消えた単位 (コンテナ停止・ディレクトリ削除など) の検出は解消扱いにする
     for uid, s in state.items():

@@ -114,7 +114,7 @@
         "type": "section",
         "text": {
           "type": "mrkdwn",
-          "text": "*調査時間* (開始〜終了)\n`os`  syft 03:00:05〜03:00:06 (1s) / trivy 未実行\n"
+          "text": "*調査時間* 03:00:05〜03:00:06 (1s) / 1 対象 (syft 1 / trivy 0)\n"
         }
       }
     ]
