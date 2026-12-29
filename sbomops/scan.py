@@ -105,12 +105,13 @@ def scan_unit(cfg: dict, u: Unit, data_dir: str) -> tuple[str, runner.Result]:
     os.chmod(tmp, 0o600)
     os.replace(tmp, out)
     log.info("  -> %d components, %s, peak RSS %dMiB", n, fmt_duration(r.elapsed), r.peak_rss >> 20)
-    _prune(d, int(cfg["retention"].get("sbom_keep", 3)))
+    _prune(d, int(cfg["retention"].get("sbom_keep", 3)), out)
     return out, r
 
 
-def _prune(d: str, keep: int) -> None:
-    # ファイル名の時刻は timezone の変更で前後するので、更新時刻の順に見る
-    files = sorted(glob.glob(os.path.join(d, "*.cdx.json")), key=lambda f: (os.path.getmtime(f), f))
-    for f in files[:-max(keep, 1)]:
+def _prune(d: str, keep: int, current: str) -> None:
+    """今回の出力 current と、残りを更新時刻の新しい順に keep - 1 件だけ残す (名前の時刻は前後しうるので使わない)"""
+    files = sorted((f for f in glob.glob(os.path.join(d, "*.cdx.json")) if f != current),
+                   key=lambda f: (os.path.getmtime(f), f), reverse=True)
+    for f in files[max(keep, 1) - 1:]:
         os.unlink(f)

@@ -260,17 +260,19 @@ class SlackTest(unittest.TestCase):
 
 
 class PruneSbomTest(unittest.TestCase):
-    def test_keeps_newest_after_timezone_change(self):
-        """タイムゾーンを変えてファイル名の時刻が戻っても、作ったばかりの SBOM を消さない"""
+    def test_keeps_current(self):
+        """今回の SBOM は、名前の時刻が古くても更新時刻が同じでも消さない。残りは更新時刻の新しい順に keep - 1 件"""
         from sbomops.scan import _prune
-        with tempfile.TemporaryDirectory() as d:
-            for name, mtime in (("20260102T030000.cdx.json", 1000), ("20260101T140000.cdx.json", 2000)):
-                p = os.path.join(d, name)
-                with open(p, "w"):
-                    pass
-                os.utime(p, (mtime, mtime))
-            _prune(d, 1)
-            self.assertEqual(os.listdir(d), ["20260101T140000.cdx.json"])
+        cur, a, b = "20260101T120000.cdx.json", "20260101T130000.cdx.json", "20260101T140000.cdx.json"
+        for mtimes, keep, want in (((1000, 1000, 1000), 1, [cur]), ((1000, 3000, 2000), 0, [cur]),
+                                   ((1000, 3000, 2000), 2, [cur, a]), ((1000, 1000, 1000), 3, [cur, a, b])):
+            with self.subTest(mtimes=mtimes, keep=keep), tempfile.TemporaryDirectory() as d:
+                for name, t in zip((cur, a, b), mtimes):
+                    with open(os.path.join(d, name), "w"):
+                        pass
+                    os.utime(os.path.join(d, name), (t, t))
+                _prune(d, keep, os.path.join(d, cur))
+                self.assertEqual(sorted(os.listdir(d)), want)
 
 
 if __name__ == "__main__":

@@ -223,32 +223,35 @@ func ScanUnit(cfg *Config, u Unit, dataDir string) (string, Result, error) {
 		return "", r, err
 	}
 	logInfo("  -> %d components, %s, peak RSS %dMiB", len(bom.Components), FmtDuration(r.Elapsed), r.PeakRSS>>20)
-	pruneSBOM(d, cfg.Retention.SbomKeep)
+	pruneSBOM(d, cfg.Retention.SbomKeep, out)
 	return out, r, nil
 }
 
-func pruneSBOM(d string, keep int) {
-	files, _ := filepath.Glob(filepath.Join(d, "*.cdx.json"))
-	// ファイル名の時刻は timezone の変更で前後するので、更新時刻の順に見る
+// pruneSBOM は今回の出力 current と、残りを更新時刻の新しい順に keep - 1 件だけ残す (名前の時刻は前後しうるので使わない)。
+func pruneSBOM(d string, keep int, current string) {
+	all, _ := filepath.Glob(filepath.Join(d, "*.cdx.json"))
+	var files []string
 	mtime := map[string]time.Time{}
-	for _, f := range files {
+	for _, f := range all {
+		if f == current {
+			continue
+		}
 		fi, err := os.Stat(f)
 		if err != nil {
+			logWarn("古い SBOM を調べられない: %s (%v)", f, err)
 			return
 		}
+		files = append(files, f)
 		mtime[f] = fi.ModTime()
 	}
 	sort.Slice(files, func(i, j int) bool {
 		a, b := files[i], files[j]
 		if !mtime[a].Equal(mtime[b]) {
-			return mtime[a].Before(mtime[b])
+			return mtime[a].After(mtime[b])
 		}
-		return a < b
+		return a > b
 	})
-	if keep < 1 {
-		keep = 1
-	}
-	for i := 0; i < len(files)-keep; i++ {
+	for i := max(keep, 1) - 1; i < len(files); i++ {
 		os.Remove(files[i])
 	}
 }
