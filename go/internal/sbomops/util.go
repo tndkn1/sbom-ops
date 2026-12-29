@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	_ "time/tzdata" // tzdata がないホストでもタイムゾーン名を読めるようにする
 )
 
 // ---------------------------------------------------------------- ログ
@@ -25,7 +24,7 @@ var (
 	verbose bool
 )
 
-// SetupLogging は Python 版と同じ書式 ("2026-01-01T03:00:00 INFO ...") でログを出す。
+// SetupLogging は Python 版と同じ書式 ("2026-01-01T03:00:00Z INFO ...") でログを出す。
 func SetupLogging(v bool, logfile string) error {
 	verbose = v
 	var w io.Writer = os.Stderr
@@ -47,7 +46,7 @@ func logf(level, format string, a ...any) {
 	if level == "DEBUG" && !verbose {
 		return
 	}
-	logger.Printf("%s %s %s", time.Now().Format("2006-01-02T15:04:05"), level, fmt.Sprintf(format, a...))
+	logger.Printf("%s %s %s", time.Now().UTC().Format("2006-01-02T15:04:05Z"), level, fmt.Sprintf(format, a...))
 }
 
 func logDebug(format string, a ...any) { logf("DEBUG", format, a...) }
@@ -203,48 +202,6 @@ func pyRepr(v any) string {
 
 const isoLayout = "2006-01-02T15:04:05-07:00"
 
-// setTimezone はこのプロセスの時刻と日付の表示を name (IANA のタイムゾーン名) にする。状態 DB の時刻は UTC のまま。
-func setTimezone(v any) error {
-	name, _ := v.(string)
-	loc, err := time.LoadLocation(name)
-	// LoadLocation は空文字を UTC、"Local" を実行環境の設定として扱う。Python 版と同じく誤りにする
-	if err != nil || name == "" || name == "Local" {
-		return fmt.Errorf("timezone を読めない: %s (例: Asia/Tokyo, UTC。正しい名前なら tzdata を入れる)", pyRepr(v))
-	}
-	time.Local = loc
-	return nil
-}
-
-// withUTC は UTC と設定のタイムゾーンの表示を並べる。設定が UTC なら 1 つだけ。
-func withUTC(utc, local, tzname string) string {
-	if tzname == "UTC" {
-		return utc + " UTC"
-	}
-	return fmt.Sprintf("%s UTC (%s %s)", utc, local, tzname)
-}
-
-// fmtTS は時刻 (2026-12-15T13:08:55.247745082Z) を UTC と設定のタイムゾーンの分までにする。読めなければそのまま返す。
-func fmtTS(v any) string {
-	s, _ := v.(string)
-	if s == "" {
-		return "?"
-	}
-	t, ok := ParseISO(s)
-	if !ok {
-		return s
-	}
-	const layout = "2006-01-02 15:04"
-	loc := t.In(time.Local)
-	return withUTC(t.UTC().Format(layout), loc.Format(layout), loc.Format("MST"))
-}
-
-// fmtSpan は開始〜終了の時刻 (エポック秒) を UTC と設定のタイムゾーンで出す。
-func fmtSpan(start, end float64) string {
-	const layout = "15:04:05"
-	s, e := time.Unix(int64(start), 0), time.Unix(int64(end), 0)
-	return withUTC(s.UTC().Format(layout)+"〜"+e.UTC().Format(layout), s.Format(layout)+"〜"+e.Format(layout), s.Format("MST"))
-}
-
 // Now は秒未満を切り捨てた UTC の現在時刻。
 func Now() time.Time { return time.Now().UTC().Truncate(time.Second) }
 
@@ -266,7 +223,11 @@ func ParseISO(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-func today() string { return time.Now().Format("2006-01-02") }
+// today は UTC の今日。日付 (初出日・期限・ファイル名) は実行環境のタイムゾーンによらない。
+func today() string { return Now().Format("2006-01-02") }
+
+// fmtUTC は表示用の UTC の日時 (分まで)。Slack はこの形を見つけて日本時間を足す。
+func fmtUTC(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") }
 
 func epoch(t time.Time) float64 { return float64(t.UnixNano()) / 1e9 }
 

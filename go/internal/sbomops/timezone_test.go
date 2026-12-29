@@ -1,51 +1,48 @@
 package sbomops
 
 import (
-	"os"
+	"bytes"
+	"log"
+	"regexp"
 	"testing"
 	"time"
 )
 
-// 「今日」の計算が設定の読み込みの前後でずれないよう、テスト全体を既定のタイムゾーンで動かす。
-func TestMain(m *testing.M) {
-	if err := setTimezone(defaults.Config["timezone"]); err != nil {
-		panic(err)
+// 実行環境のタイムゾーンによらず、内部は UTC、Slack は UTC と日本時間になる。
+func TestIndependentOfHostTimezone(t *testing.T) {
+	saved, savedLog := time.Local, logger
+	defer func() { time.Local, logger = saved, savedLog }()
+	// UTC+14 と UTC-12。どの時刻に動かしても、少なくとも一方は UTC と日付が違う
+	for _, h := range []int{14, -12} {
+		time.Local = time.FixedZone("X", h*3600)
+		if want := time.Now().UTC().Format("2006-01-02"); today() != want {
+			t.Errorf("today() = %s; want %s", today(), want)
+		}
+		var b bytes.Buffer
+		logger = log.New(&b, "", 0)
+		logInfo("x")
+		m := regexp.MustCompile(`^(\S+Z) INFO x\n$`).FindStringSubmatch(b.String())
+		if m == nil {
+			t.Fatalf("log = %q", b.String())
+		}
+		if ts, err := time.Parse(time.RFC3339, m[1]); err != nil || time.Since(ts).Abs() > time.Minute {
+			t.Errorf("log の時刻 %s が UTC でない (%v)", m[1], err)
+		}
+		TestSpecSlack(t)
 	}
-	os.Exit(m.Run())
 }
 
-func restoreTimezone(t *testing.T) {
-	old := time.Local
-	t.Cleanup(func() { time.Local = old })
-}
-
-func TestSpecFmtTS(t *testing.T) {
-	restoreTimezone(t)
+func TestSpecSlackJST(t *testing.T) {
 	var c struct {
-		FmtTS [][3]any `json:"fmt_ts"`
+		SlackJST [][2]string `json:"slack_jst"`
 	}
 	loadSpec(t, "cases/util.json", &c)
-	if len(c.FmtTS) == 0 {
-		t.Fatal("fmt_ts がない")
+	if len(c.SlackJST) == 0 {
+		t.Fatal("slack_jst がない")
 	}
-	for _, x := range c.FmtTS {
-		if err := setTimezone(x[0]); err != nil {
-			t.Fatal(err)
+	for _, x := range c.SlackJST {
+		if got := addJST(x[0]); got != x[1] {
+			t.Errorf("addJST(%q) = %q; want %q", x[0], got, x[1])
 		}
-		if got := fmtTS(x[1]); got != x[2] {
-			t.Errorf("fmtTS(%v) [%v] = %q; want %q", x[1], x[0], got, x[2])
-		}
-	}
-}
-
-// 設定のタイムゾーンが実行環境より優先され、通知の時刻に効く。
-func TestTimezoneApplied(t *testing.T) {
-	restoreTimezone(t)
-	time.Local = time.UTC
-	if _, err := LoadConfig(""); err != nil {
-		t.Fatal(err)
-	}
-	if got := time.Unix(0, 0).Format("15:04"); got != "09:00" {
-		t.Errorf("got %s; want 09:00", got)
 	}
 }

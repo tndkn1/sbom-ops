@@ -26,7 +26,7 @@
   },
   "report": {
     "host": "web-01",
-    "date": "2026-11-24",
+    "date": "2026-11-23 18:00 UTC",
     "timings": [
       {
         "unit": "proj:u0",
@@ -261,18 +261,18 @@
           "sec": 5,
           "ok": true
         },
-        "syft_skip": "周期内 (前回 11/20)"
+        "syft_skip": "周期内 (前回 2026-11-19 18:00 UTC)"
       }
     ]
   },
   "want": {
-    "text": "SBOM web-01 2026-11-24: 通知対象なし",
+    "text": "SBOM web-01 2026-11-23 18:00 UTC (2026-11-24 03:00 JST): 通知対象なし",
     "blocks": [
       {
         "type": "header",
         "text": {
           "type": "plain_text",
-          "text": "SBOM web-01 2026-11-24"
+          "text": "SBOM web-01 2026-11-23 18:00 UTC (2026-11-24 03:00 JST)"
         }
       },
       {

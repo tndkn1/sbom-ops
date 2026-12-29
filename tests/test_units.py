@@ -111,7 +111,7 @@ class PolicyTest(unittest.TestCase):
     def test_old_kernel(self):
         cfg = config.load(None)
         with mock.patch("sbomops.host.running_kernel", return_value="7.0.0-44-generic"):
-            c = policy.Classifier(cfg, dt.date.today())
+            c = policy.Classifier(cfg, dt.datetime.now(dt.timezone.utc).date())
         old = row(pkg="linux-image-7.0.0-38-generic", purl="pkg:deb/ubuntu/linux-image-7.0.0-38-generic@7.0.0-38.38")
         cur = row(pkg="linux-image-7.0.0-44-generic", purl="pkg:deb/ubuntu/linux-image-7.0.0-44-generic@7.0.0-44.44")
         rpm_old = row(pkg="kernel-core", version="5.14.0-427.el9", purl="pkg:rpm/rocky/kernel-core@5.14.0-427.el9")

@@ -21,12 +21,12 @@ jobs:
       - name: prerequisites
         run: |
           if command -v apt-get >/dev/null; then
-            apt-get update -qq && apt-get install -y -qq python3 python3-yaml curl ca-certificates git tzdata >/dev/null
+            apt-get update -qq && apt-get install -y -qq python3 python3-yaml curl ca-certificates git >/dev/null
           elif grep -q 'VERSION_ID="8' /etc/os-release; then
-            dnf -y -q install python39 python39-pyyaml git tzdata >/dev/null
+            dnf -y -q install python39 python39-pyyaml git >/dev/null
             echo "SBOMOPS_PYTHON=python3.9" >> "$GITHUB_ENV"
           else
-            dnf -y -q install python3 python3-pyyaml git tzdata >/dev/null
+            dnf -y -q install python3 python3-pyyaml git >/dev/null
           fi
       - uses: actions/checkout@v4
       - name: unit tests

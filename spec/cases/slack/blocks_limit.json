@@ -30,7 +30,7 @@
   },
   "report": {
     "host": "h",
-    "date": "2026-11-24",
+    "date": "2026-11-23 18:00 UTC",
     "repeat_items": {
       "count": 700,
       "kind": "new",
@@ -47,13 +47,13 @@
     ]
   },
   "want": {
-    "text": "SBOM h 2026-11-24: 通知 700 件 (新規 700 / 継続 0)",
+    "text": "SBOM h 2026-11-23 18:00 UTC (2026-11-24 03:00 JST): 通知 700 件 (新規 700 / 継続 0)",
     "blocks": [
       {
         "type": "header",
         "text": {
           "type": "plain_text",
-          "text": "SBOM h 2026-11-24"
+          "text": "SBOM h 2026-11-23 18:00 UTC (2026-11-24 03:00 JST)"
         }
       },
       {

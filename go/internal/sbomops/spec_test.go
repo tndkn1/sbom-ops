@@ -17,7 +17,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-	"time"
 )
 
 var specDir = func() string {
@@ -484,7 +483,6 @@ func TestSpecConfig(t *testing.T) {
 		} `json:"cases"`
 	}
 	loadSpec(t, "cases/config.json", &c)
-	restoreTimezone(t)
 	for i, x := range c.Cases {
 		p := filepath.Join(t.TempDir(), "c.json")
 		b, _ := json.Marshal(x.Config)
@@ -754,7 +752,7 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 	os.MkdirAll(filepath.Join(d, "app"), 0o755)
 	t.Setenv("FAKE_STATE", state)
 	m := [][2]string{{"{dirname}", SafeName(strings.Trim(d, "/"))}, {"{dir}", d}, {"{fake}", filepath.Join(specDir, "fake")}}
-	now := time.Now()
+	now := Now()
 	for n := 30; n >= 0; n-- {
 		m = append(m, [2]string{fmt.Sprintf("{today+%d}", n), now.AddDate(0, 0, n).Format("2006-01-02")},
 			[2]string{fmt.Sprintf("{today-%d}", n), now.AddDate(0, 0, -n).Format("2006-01-02")})

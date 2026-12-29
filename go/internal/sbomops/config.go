@@ -42,7 +42,6 @@ var (
 
 type Config struct {
 	HostLabel   string    `json:"host_label"`
-	Timezone    string    `json:"timezone"`
 	HostRoot    string    `json:"host_root"`
 	DataDir     string    `json:"data_dir"`
 	SecretsFile string    `json:"secrets_file"`
@@ -412,9 +411,6 @@ func validate(m map[string]any) (*Config, error) {
 	setHostRoot(hr)
 	if !truthy(m["host_label"]) {
 		m["host_label"] = HostName()
-	}
-	if err := setTimezone(m["timezone"]); err != nil {
-		errs = append(errs, err.Error())
 	}
 	notify := getMap(m, "notify")
 	pol := getMap(notify, "policy")

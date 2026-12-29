@@ -10,7 +10,7 @@ import time
 
 from . import host, runner
 from .targets import Unit
-from .util import fmt_duration, log, unique_name
+from .util import fmt_duration, iso, log, now, unique_name
 
 
 def find_tool(cfg: dict, name: str) -> str:
@@ -60,13 +60,13 @@ def scan_unit(cfg: dict, u: Unit, data_dir: str) -> tuple[str, runner.Result]:
     syft = find_tool(cfg, "syft")
     d = os.path.join(data_dir, "sbom", unique_name(u.id))
     os.makedirs(d, mode=0o700, exist_ok=True)
-    stamp = time.strftime("%Y%m%dT%H%M%S")
+    stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
     out = os.path.join(d, f"{stamp}.cdx.json")
     tmp = out + ".part"
     logp = os.path.join(data_dir, "logs", "syft", f"{unique_name(u.id)}.log")
     os.makedirs(os.path.dirname(logp), exist_ok=True)
     with open(logp, "w") as f:
-        f.write(f"# {time.strftime('%F %T')} {u.source}\n")
+        f.write(f"# {iso(now())} {u.source}\n")
     env = {
         "SYFT_CHECK_FOR_APP_UPDATE": "false",
         # ファイル単位のハッシュ等は不要で、メモリを最も使うため無効化

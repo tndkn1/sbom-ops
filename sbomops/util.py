@@ -8,7 +8,6 @@ import os
 import re
 import tempfile
 import time
-import zoneinfo
 
 log = logging.getLogger("sbomops")
 
@@ -56,44 +55,18 @@ def fmt_duration(sec: float) -> str:
     return f"{sec / 86400:.1f}d"
 
 
-def set_timezone(name) -> None:
-    """このプロセスの時刻と日付の表示を name (IANA のタイムゾーン名) にする。状態 DB の時刻は UTC のまま"""
-    try:
-        if not isinstance(name, str):
-            raise ValueError
-        zoneinfo.ZoneInfo(name)      # tzset は知らない名前を黙って UTC として扱うので、先に確かめる
-    except (ValueError, KeyError, OSError):
-        raise ValueError(f"timezone を読めない: {name!r} (例: Asia/Tokyo, UTC。正しい名前なら tzdata を入れる)") from None
-    os.environ["TZ"] = name
-    time.tzset()
-
-
-def with_utc(utc: str, local: str, tzname: str) -> str:
-    """UTC と設定のタイムゾーンの表示を並べる。設定が UTC なら 1 つだけ"""
-    return f"{utc} UTC" + ("" if tzname == "UTC" else f" ({local} {tzname})")
-
-
-def fmt_ts(s) -> str:
-    """時刻 (2026-12-15T13:08:55.247745082Z) を UTC と設定のタイムゾーンの分までにする。読めなければそのまま返す"""
-    if not s or not isinstance(s, str):
-        return "?"
-    try:
-        # 小数秒は桁数によって Python 3.9 が読めない。分までしか出さないので捨てる
-        t = parse_iso(re.sub(r"\.\d+", "", s)).astimezone(dt.timezone.utc)
-        loc = t.astimezone()
-    except (ValueError, OverflowError):
-        return s
-    return with_utc(*(x.replace(tzinfo=None).isoformat(" ", "minutes") for x in (t, loc)), loc.tzname())
-
-
-def fmt_span(start: float, end: float) -> str:
-    """開始〜終了の時刻 (エポック秒) を UTC と設定のタイムゾーンで出す"""
-    utc, local = ("〜".join(time.strftime("%H:%M:%S", f(t)) for t in (start, end)) for f in (time.gmtime, time.localtime))
-    return with_utc(utc, local, time.localtime(start).tm_zone)
-
-
 def now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+
+
+def today() -> dt.date:
+    """UTC の今日。日付 (初出日・期限・ファイル名) は実行環境のタイムゾーンによらない"""
+    return now().date()
+
+
+def fmt_utc(t: dt.datetime) -> str:
+    """表示用の UTC の日時 (分まで)。Slack はこの形を見つけて日本時間を足す"""
+    return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
 def iso(t: dt.datetime | None) -> str | None:
@@ -161,7 +134,8 @@ def hide_url(s: str, url: str) -> str:
 
 
 def setup_logging(verbose: bool = False, logfile: str | None = None) -> None:
-    fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%dT%H:%M:%S")
+    fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%dT%H:%M:%SZ")
+    fmt.converter = time.gmtime
     root = logging.getLogger("sbomops")
     root.setLevel(logging.DEBUG if verbose else logging.INFO)
     root.handlers.clear()

@@ -12,7 +12,7 @@ import traceback
 from . import host, match, notify, policy, scan, targets, versions
 from .enrich import Enricher
 from .store import Store
-from .util import fmt_duration, iso, log, now, parse_duration, parse_iso, strip_urls
+from .util import fmt_duration, fmt_utc, iso, log, now, parse_duration, parse_iso, strip_urls
 
 
 class Locked(Exception):
@@ -64,7 +64,7 @@ def scan_phase(cfg: dict, st: Store, units, only: set[str] | None, force: bool, 
     for u in units:
         if u.id not in todo_ids:
             last = (state.get(u.id) or {}).get("last_scan_ts")
-            _tm(timings, u.id)["syft_skip"] = "周期内" + (f" (前回 {time.strftime('%m/%d', time.localtime(last))})" if last else "")
+            _tm(timings, u.id)["syft_skip"] = "周期内" + (f" (前回 {fmt_utc(dt.datetime.fromtimestamp(last, dt.timezone.utc))})" if last else "")
     budget = parse_duration(cfg["run"]["scan_budget"])
     start = time.monotonic()
     log.info("scan: %d / %d 単位が対象", len(todo), len(units))
@@ -191,7 +191,7 @@ def stale_warnings(cfg: dict, st: Store, units) -> list[str]:
     return out
 
 
-def build_report(cfg: dict, st: Store, resolved_keys: list[str], warnings: list[str], today: str) -> notify.Report:
+def build_report(cfg: dict, st: Store, resolved_keys: list[str], warnings: list[str], started: str) -> notify.Report:
     pol = cfg["notify"]["policy"]
     t = now()
     rows = st.query("SELECT * FROM findings WHERE state='open' AND eligible=1 AND class='active'")
@@ -208,7 +208,7 @@ def build_report(cfg: dict, st: Store, resolved_keys: list[str], warnings: list[
             r = st.get(k)
             if r and r["last_notified"]:
                 resolved.append(r)
-    rp = notify.Report(host=cfg["host_label"], date=today, items=items, resolved=resolved,
+    rp = notify.Report(host=cfg["host_label"], date=started, items=items, resolved=resolved,
                        warnings=warnings if pol.get("notify_warnings", True) else [],
                        open_counts=counts)
     if pol.get("notify_reboot_required", True):
@@ -261,7 +261,7 @@ def send(cfg: dict, st: Store, rp: notify.Report, dry_run: bool) -> int:
 def retention(cfg: dict, today: dt.date | None = None) -> None:
     """古い照合結果 (results/<日付>/) と実行ログ (logs/run-<日付>.log) を消す"""
     ret = cfg["retention"]
-    today = today or dt.date.today()
+    today = today or now().date()
     rdays = int(ret.get("results_days", 14))
     ldays = int(ret.get("logs_days") or rdays)   # 未指定なら results_days と同じ
     limit = (today - dt.timedelta(days=rdays)).isoformat()
@@ -300,8 +300,9 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
     data = cfg["data_dir"]
     lk = lock(data)
     st = open_store(cfg)
-    today = dt.date.today().isoformat()
-    rid = st.start_run(iso(now()))
+    t0 = now()
+    today, started = t0.date().isoformat(), fmt_utc(t0)
+    rid = st.start_run(iso(t0))
     warnings: list[str] = []
     timings: dict = {}
     skipped: list = []
@@ -330,7 +331,7 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
         resolved, matched = match_phase(cfg, st, units, failed_groups, warnings, today, timings, skipped,
                                         vers)
         warnings += stale_warnings(cfg, st, units)
-        rp = build_report(cfg, st, resolved, warnings, today)
+        rp = build_report(cfg, st, resolved, warnings, started)
         attach_run_info(cfg, rp, units, timings, skipped, vers)
         if cfg["assess"]["enabled"] if do_assess is None else do_assess:
             from . import assess
@@ -352,7 +353,7 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
         st.finish_run(rid, iso(now()), "failed", {"error": str(e)})
         if not no_notify:
             failed = str(e) if isinstance(e, RunError) else f"予期しないエラーで中断した{SEE_LOG}"
-            rp = notify.Report(host=cfg["host_label"], date=today, failed=failed, warnings=warnings)
+            rp = notify.Report(host=cfg["host_label"], date=started, failed=failed, warnings=warnings)
             attach_run_info(cfg, rp, [], timings, skipped, vers)
             try:
                 send(cfg, st, rp, dry_run)

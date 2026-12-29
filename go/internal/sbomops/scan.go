@@ -148,11 +148,11 @@ func ScanUnit(cfg *Config, u Unit, dataDir string) (string, Result, error) {
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return "", Result{}, err
 	}
-	out := filepath.Join(d, time.Now().Format("20060102T150405")+".cdx.json")
+	out := filepath.Join(d, Now().Format("20060102T150405")+".cdx.json")
 	tmp := out + ".part"
 	logp := filepath.Join(dataDir, "logs", "syft", UniqueName(u.ID)+".log")
 	os.MkdirAll(filepath.Dir(logp), 0o755)
-	os.WriteFile(logp, []byte(fmt.Sprintf("# %s %s\n", time.Now().Format("2006-01-02 15:04:05"), u.Source)), 0o644)
+	os.WriteFile(logp, []byte(fmt.Sprintf("# %s %s\n", ISO(Now()), u.Source)), 0o644)
 	env := map[string]string{
 		"SYFT_CHECK_FOR_APP_UPDATE": "false",
 		// ファイル単位のハッシュ等は不要で、メモリを最も使うため無効化

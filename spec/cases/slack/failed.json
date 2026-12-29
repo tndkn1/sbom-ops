@@ -32,7 +32,7 @@
   },
   "report": {
     "host": "db-01",
-    "date": "2026-11-24",
+    "date": "2026-11-23 18:00 UTC",
     "failed": "スキャン対象がない (targets を設定してください)",
     "warnings": [
       "OS の変更を検知 (ubuntu-24.04 → ubuntu-26.04)。全対象の SBOM を作り直した"
@@ -61,13 +61,13 @@
     ]
   },
   "want": {
-    "text": "SBOM db-01 2026-11-24: :x: ジョブ失敗: スキャン対象がない (targets を設定してください)",
+    "text": "SBOM db-01 2026-11-23 18:00 UTC (2026-11-24 03:00 JST): :x: ジョブ失敗: スキャン対象がない (targets を設定してください)",
     "blocks": [
       {
         "type": "header",
         "text": {
           "type": "plain_text",
-          "text": "SBOM db-01 2026-11-24"
+          "text": "SBOM db-01 2026-11-23 18:00 UTC (2026-11-24 03:00 JST)"
         }
       },
       {
