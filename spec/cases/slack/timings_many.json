@@ -1,0 +1,297 @@
+{
+  "_doc": "調査時間は 1 行にまとめ、失敗した対象だけを 5 件まで個別に出す",
+  "base_row": {
+    "key": "",
+    "unit": "os",
+    "vuln_id": "CVE-0",
+    "pkg": "p",
+    "pkg_type": "ubuntu",
+    "version": "1.0",
+    "fixed": "1.1",
+    "vstatus": "fixed",
+    "severity": "HIGH",
+    "title": "",
+    "url": "",
+    "location": "",
+    "purl": "pkg:deb/ubuntu/p@1.0",
+    "kev": 0,
+    "epss": null,
+    "class": "active",
+    "eligible": 1,
+    "state": "open",
+    "first_seen": "2026-11-01",
+    "last_seen": "2026-11-24",
+    "resolved_at": null,
+    "last_notified": null
+  },
+  "report": {
+    "host": "web-01",
+    "date": "2026-11-24",
+    "timings": [
+      {
+        "unit": "proj:u0",
+        "syft": {
+          "start": 1795489200,
+          "end": 1795489260,
+          "sec": 60,
+          "ok": true
+        },
+        "trivy": {
+          "start": 1795494200,
+          "end": 1795494201,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u1",
+        "syft": {
+          "start": 1795489300,
+          "end": 1795489360,
+          "sec": 60,
+          "ok": false
+        },
+        "trivy": {
+          "start": 1795494201,
+          "end": 1795494202,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u2",
+        "syft": {
+          "start": 1795489400,
+          "end": 1795489460,
+          "sec": 60,
+          "ok": true
+        },
+        "trivy": {
+          "start": 1795494202,
+          "end": 1795494203,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u3",
+        "syft": {
+          "start": 1795489500,
+          "end": 1795489560,
+          "sec": 60,
+          "ok": false
+        },
+        "trivy": {
+          "start": 1795494203,
+          "end": 1795494204,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u4",
+        "syft": {
+          "start": 1795489600,
+          "end": 1795489660,
+          "sec": 60,
+          "ok": true
+        },
+        "trivy": {
+          "start": 1795494204,
+          "end": 1795494205,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u5",
+        "syft": {
+          "start": 1795489700,
+          "end": 1795489760,
+          "sec": 60,
+          "ok": false
+        },
+        "trivy": {
+          "start": 1795494205,
+          "end": 1795494206,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u6",
+        "syft": {
+          "start": 1795489800,
+          "end": 1795489860,
+          "sec": 60,
+          "ok": true
+        },
+        "trivy": {
+          "start": 1795494206,
+          "end": 1795494207,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u7",
+        "syft": {
+          "start": 1795489900,
+          "end": 1795489960,
+          "sec": 60,
+          "ok": false
+        },
+        "trivy": {
+          "start": 1795494207,
+          "end": 1795494208,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u8",
+        "syft": {
+          "start": 1795490000,
+          "end": 1795490060,
+          "sec": 60,
+          "ok": true
+        },
+        "trivy": {
+          "start": 1795494208,
+          "end": 1795494209,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u9",
+        "syft": {
+          "start": 1795490100,
+          "end": 1795490160,
+          "sec": 60,
+          "ok": false
+        },
+        "trivy": {
+          "start": 1795494209,
+          "end": 1795494210,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u10",
+        "syft": {
+          "start": 1795490200,
+          "end": 1795490260,
+          "sec": 60,
+          "ok": true
+        },
+        "trivy": {
+          "start": 1795494210,
+          "end": 1795494211,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u11",
+        "syft": {
+          "start": 1795490300,
+          "end": 1795490360,
+          "sec": 60,
+          "ok": false
+        },
+        "trivy": {
+          "start": 1795494211,
+          "end": 1795494212,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u12",
+        "syft": {
+          "start": 1795490400,
+          "end": 1795490460,
+          "sec": 60,
+          "ok": true
+        },
+        "trivy": {
+          "start": 1795494212,
+          "end": 1795494213,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "proj:u13",
+        "syft": {
+          "start": 1795490500,
+          "end": 1795490560,
+          "sec": 60,
+          "ok": false
+        },
+        "trivy": {
+          "start": 1795494213,
+          "end": 1795494214,
+          "sec": 1,
+          "ok": true
+        },
+        "syft_skip": null
+      },
+      {
+        "unit": "os",
+        "syft": null,
+        "trivy": {
+          "start": 1795494190,
+          "end": 1795494195,
+          "sec": 5,
+          "ok": true
+        },
+        "syft_skip": "周期内 (前回 11/20)"
+      }
+    ]
+  },
+  "want": {
+    "text": "SBOM web-01 2026-11-24: 通知対象なし",
+    "blocks": [
+      {
+        "type": "header",
+        "text": {
+          "type": "plain_text",
+          "text": "SBOM web-01 2026-11-24"
+        }
+      },
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "通知対象なし"
+        }
+      },
+      {
+        "type": "divider"
+      },
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*調査時間* 03:00:00〜04:23:34 (83m) / 15 対象 (syft 14 / trivy 15)\n`proj:u1`  :x: syft 03:01:40〜03:02:40 (60s) / trivy 04:23:21〜04:23:22 (1s)\n`proj:u3`  :x: syft 03:05:00〜03:06:00 (60s) / trivy 04:23:23〜04:23:24 (1s)\n`proj:u5`  :x: syft 03:08:20〜03:09:20 (60s) / trivy 04:23:25〜04:23:26 (1s)\n`proj:u7`  :x: syft 03:11:40〜03:12:40 (60s) / trivy 04:23:27〜04:23:28 (1s)\n`proj:u9`  :x: syft 03:15:00〜03:16:00 (60s) / trivy 04:23:29〜04:23:30 (1s)\n…ほか失敗 2 対象\n"
+        }
+      }
+    ]
+  }
+}

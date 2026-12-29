@@ -47,3 +47,4 @@ sbomops で下した設計上の判断を、1 件 1 ファイルで残す。コ�
 | [0014](0014-small-fixture-for-ci-container-smoke.md) | CI のコンテナの smoke は小さな試験データで比べ、2 実装とイメージの確認は残す | 採用 |
 | [0015](0015-hash-suffix-for-ambiguous-unit-names.md) | 区別できなくなる単位名には、元の名前のハッシュを付ける | 採用 |
 | [0016](0016-sbom-source.md) | SBOM の生成元をスキャン成功時に記録する | 採用 |
+| [0017](0017-summarize-timings-in-notification.md) | 通知の調査時間は全体の 1 行にまとめ、失敗した対象だけを個別に出す | 採用 |

@@ -1,0 +1,68 @@
+{
+  "_doc": "syft も trivy も動かなかったときの調査時間",
+  "base_row": {
+    "key": "",
+    "unit": "os",
+    "vuln_id": "CVE-0",
+    "pkg": "p",
+    "pkg_type": "ubuntu",
+    "version": "1.0",
+    "fixed": "1.1",
+    "vstatus": "fixed",
+    "severity": "HIGH",
+    "title": "",
+    "url": "",
+    "location": "",
+    "purl": "pkg:deb/ubuntu/p@1.0",
+    "kev": 0,
+    "epss": null,
+    "class": "active",
+    "eligible": 1,
+    "state": "open",
+    "first_seen": "2026-11-01",
+    "last_seen": "2026-11-24",
+    "resolved_at": null,
+    "last_notified": null
+  },
+  "report": {
+    "host": "web-01",
+    "date": "2026-11-24",
+    "timings": [
+      {
+        "unit": "os",
+        "syft": null,
+        "trivy": null,
+        "syft_skip": "--no-scan"
+      }
+    ]
+  },
+  "want": {
+    "text": "SBOM web-01 2026-11-24: 通知対象なし",
+    "blocks": [
+      {
+        "type": "header",
+        "text": {
+          "type": "plain_text",
+          "text": "SBOM web-01 2026-11-24"
+        }
+      },
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "通知対象なし"
+        }
+      },
+      {
+        "type": "divider"
+      },
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*調査時間* 実行なし / 1 対象 (syft 0 / trivy 0)\n"
+        }
+      }
+    ]
+  }
+}
