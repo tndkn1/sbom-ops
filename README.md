@@ -152,7 +152,9 @@ sbomops test-notify [--dry-run]
    sbomops・syft・trivy の版と更新の有無、trivy の脆弱性 DB の版も載せる (`report_versions`)。
    コミットとビルド日時は分かるものだけ出す (sbomops はコンテナ版など埋め込んでビルドしたもの、syft はビルド日時。
    trivy は自身のビルド日時を出力しない)。
-   対象ごとの所要時間は通知には並べない。`sbomops status` と実行ログで見る
+   対象ごとの所要時間は通知には並べず、次の場所で見る
+   - syft: `sbomops status` の `sec` 列 (前回成功した分) と、実行ログの `scan <対象>` の次の行
+   - trivy: 実行ログの `match <対象>` の行の末尾 (例: `match os: 12 件 (新規 0, 解消 0), trivy 3s`)。`sbomops status` には出ない
 
 検出の同一性は「単位 + 脆弱性 ID + パッケージ名 + 場所」で判定する。パッケージを更新してもまだ脆弱な版なら
 同じ検出のまま (版だけ更新)、脆弱でない版になれば解消になる。

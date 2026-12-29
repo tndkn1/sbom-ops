@@ -200,15 +200,14 @@ func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bo
 		}
 		t0 := nowEpoch()
 		out, err := MatchUnit(cfg, u.ID, s.SbomPath, data, day)
+		trivy := newStep(t0, nowEpoch(), err == nil)
+		tm.get(u.ID).Trivy = trivy
 		var recs []*Finding
 		if err == nil {
-			tm.get(u.ID).Trivy = newStep(t0, nowEpoch(), true)
 			recs, err = Normalize(u.ID, u.Root, out, s.SbomPath)
-		} else {
-			tm.get(u.ID).Trivy = newStep(t0, nowEpoch(), false)
 		}
 		if err != nil {
-			logError("match %s 失敗: %s", u.ID, stripURLs(err.Error()))
+			logError("match %s 失敗 (trivy %s): %s", u.ID, FmtDuration(trivy.Sec), stripURLs(err.Error()))
 			st.UpsertUnit(u.ID, map[string]any{"last_match_status": "failed"})
 			*warnings = append(*warnings, "照合失敗: "+u.ID+seeLog)
 			continue
@@ -236,7 +235,8 @@ func matchPhase(cfg *Config, st *Store, units []Unit, failedGroups map[string]bo
 			return nil, nil, err
 		}
 		matched[u.ID] = true
-		logInfo("match %s: %d 件 (新規 %d, 解消 %d)", u.ID, len(recs), len(newKeys), len(resolved))
+		logInfo("match %s: %d 件 (新規 %d, 解消 %d), trivy %s", u.ID, len(recs), len(newKeys), len(resolved),
+			FmtDuration(trivy.Sec))
 	}
 
 	// 設定から消えた単位 (コンテナ停止・ディレクトリ削除など) の検出は解消扱いにする

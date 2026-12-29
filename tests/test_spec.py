@@ -311,7 +311,10 @@ class ScenarioSpecTest(unittest.TestCase):
                     elif "run" in step:
                         r = step["run"]
                         before = len(sent)
-                        rc = pipeline.run(cfg, force=r.get("force", False), no_scan=r.get("no_scan", False))
+                        with self.assertLogs("sbomops", "INFO") as logs:
+                            rc = pipeline.run(cfg, force=r.get("force", False), no_scan=r.get("no_scan", False))
+                        for want in step["expect"].get("log") or []:
+                            self.assertRegex("\n".join(logs.output), want, ctx)
                         self._check(step["expect"], rc, sent[before:], ctx)
                         if "sbom_dirs" in step["expect"]:
                             st = Store(os.path.join(cfg["data_dir"], "state.db"))

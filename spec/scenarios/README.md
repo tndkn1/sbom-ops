@@ -23,5 +23,6 @@ Python 版は `tests/test_spec.py`、Go 版は `go/internal/sbomops/spec_test.go
     - `meta` 状態 DB の meta の値 (`{"os_fingerprint": "..."}`)。`"!?-?"` は「?-? でない」
     - `sbom_dirs` 状態 DB の単位が使う SBOM の保存先の数 (単位どうしで上書きし合わないこと)
     - `timings` 対象ごとの {unit, syft: ok|failed|null, syft_skip_prefix, trivy: ok|failed|null}。`[]` は載せないこと
+    - `log` 実行ログに含まれるべき正規表現 (Python と Go の両方で使える書き方にする)
     - `versions` 通知に載せた版の全体。sbomops 自身の行は実装ごとに違うので `sbomops: *` と書く。`[]` は載せないこと
 - どのシナリオでも、Slack のペイロードに `DUMMY` が含まれないことを確かめる (エラーの詳細を通知に載せない)
