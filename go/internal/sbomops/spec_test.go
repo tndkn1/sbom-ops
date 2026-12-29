@@ -306,19 +306,33 @@ func TestSpecVersions(t *testing.T) {
 	}
 }
 
-// sbomops 自身も最新のリリースを調べ、更新があれば警告にする。
+// 最新のリリースを調べ、vX.Y.Z の新しい版だけを更新ありにする。
 func TestSelfUpdate(t *testing.T) {
+	var c struct {
+		SelfRelease []struct {
+			Tag  any       `json:"tag"`
+			Want [2]string `json:"want"`
+		} `json:"self_release"`
+	}
+	loadSpec(t, "cases/versions.json", &c)
+	if len(c.SelfRelease) == 0 {
+		t.Fatal("self_release がない")
+	}
 	var asked string
+	var tag any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = r.URL.Path
-		io.WriteString(w, `{"tag_name": "v99.0.0"}`)
+		json.NewEncoder(w).Encode(map[string]any{"tag_name": tag})
 	}))
 	defer srv.Close()
 	saved := latestURL
 	latestURL = srv.URL + "/%s"
 	defer func() { latestURL = saved }()
-	if lv, s := selfReport(true); lv != "WARNING" || s != selfText()+" / 最新 99.0.0 (更新あり)" || asked != "/tndkn1/sbom-ops" {
-		t.Errorf("selfReport = %q, %q (問い合わせ先 %q)", lv, s, asked)
+	for _, x := range c.SelfRelease {
+		tag = x.Tag
+		if lv, s := selfReport(true); lv != x.Want[0] || s != selfText()+x.Want[1] || asked != "/tndkn1/sbom-ops" {
+			t.Errorf("tag %q: selfReport = %q, %q (問い合わせ先 %q); want %q", x.Tag, lv, s, asked, x.Want)
+		}
 	}
 }
 

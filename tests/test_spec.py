@@ -100,16 +100,17 @@ class VersionsSpecTest(unittest.TestCase):
         self.assertEqual(__version__, self.c["version"])
 
     def test_self_update(self):
-        """sbomops 自身も最新のリリースを調べ、更新があれば警告にする。check_latest: false なら問い合わせない"""
-        def latest(repo):
-            asked.append(repo)
-            return "99.0.0", ""
-        for check, want in ((True, ("WARNING", " / 最新 99.0.0 (更新あり)")), (False, ("INFO", " / 最新 - (tools.check_latest: false)"))):
-            asked = []
-            with mock.patch("sbomops.versions.latest", latest):
-                level, s = versions.self_report(check)
-            self.assertEqual((level, s), (want[0], versions.self_text() + want[1]))
-            self.assertEqual(asked, ["tndkn1/sbom-ops"] if check else [])
+        """最新のリリースを調べ、vX.Y.Z の新しい版だけを更新ありにする。check_latest: false なら問い合わせない"""
+        for x in self.c["self_release"]:
+            with self.subTest(tag=x["tag"]), mock.patch("urllib.request.urlopen") as op:
+                op.return_value.__enter__.return_value = io.StringIO(json.dumps({"tag_name": x["tag"]}))
+                level, s = versions.self_report(True)
+                self.assertEqual([level, s], [x["want"][0], versions.self_text() + x["want"][1]])
+                self.assertIn("/repos/tndkn1/sbom-ops/", op.call_args[0][0].full_url)
+        with mock.patch("urllib.request.urlopen") as op:
+            self.assertEqual(versions.self_report(False),
+                             ("INFO", versions.self_text() + " / 最新 - (tools.check_latest: false)"))
+            op.assert_not_called()
 
     def test_report_with_fake_tools(self):
         with tempfile.TemporaryDirectory() as d:

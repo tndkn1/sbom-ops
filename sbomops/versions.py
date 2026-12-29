@@ -19,6 +19,7 @@ TOOLS = [
     ("trivy", "aquasecurity/trivy", "Version"),
 ]
 SELF_REPO = "tndkn1/sbom-ops"
+SELF_TAG = r"v([0-9]+\.[0-9]+\.[0-9]+)"   # ほかの形のタグは比べられないので、更新ありにしない
 LATEST_URL = "https://api.github.com/repos/{repo}/releases/latest"
 
 
@@ -64,8 +65,8 @@ def current(j: dict | None, err: str, key: str) -> tuple[str | None, str]:
     return v.removeprefix("v"), ""
 
 
-def latest(repo: str) -> tuple[str | None, str]:
-    """(版, 取れなかった理由)"""
+def latest(repo: str, pattern: str = r"v?(.+)") -> tuple[str | None, str]:
+    """(版, 取れなかった理由)。pattern はリリースのタグの形で、合わなければ取れなかったものとして扱う"""
     try:
         req = urllib.request.Request(LATEST_URL.format(repo=repo),
                                      headers={"User-Agent": UA, "Accept": "application/vnd.github+json"})
@@ -74,9 +75,10 @@ def latest(repo: str) -> tuple[str | None, str]:
     except Exception as e:  # noqa: BLE001
         _log_detail(f"{repo} の最新の版を取得できない", e)
         return None, "取得できない"
-    if not tag or not isinstance(tag, str):
+    m = re.fullmatch(pattern, tag) if isinstance(tag, str) else None
+    if not m:
         return None, "取得できない"
-    return tag.removeprefix("v"), ""
+    return m.group(1), ""
 
 
 def _key(v: str) -> tuple[int, ...] | None:
@@ -155,7 +157,7 @@ def self_text() -> str:
 
 def self_report(check_latest: bool) -> tuple[str, str]:
     """(ログの水準, sbomops 自身の版と最新のリリース)。知らせるだけで、更新はしない (ADR 0019)"""
-    new, err = latest(SELF_REPO) if check_latest else (None, "")
+    new, err = latest(SELF_REPO, SELF_TAG) if check_latest else (None, "")
     level, part = latest_part(__version__, new, err, check_latest)
     return level, self_text() + part
 

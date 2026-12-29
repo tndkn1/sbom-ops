@@ -25,6 +25,11 @@ var buildCommit, buildDate string
 
 const selfRepo = "tndkn1/sbom-ops"
 
+var (
+	anyTag  = regexp.MustCompile(`^v?(.+)$`)
+	selfTag = regexp.MustCompile(`^v([0-9]+\.[0-9]+\.[0-9]+)$`) // ほかの形のタグは比べられないので、更新ありにしない
+)
+
 type toolInfo struct {
 	name, repo string
 	key        string // `<tool> version` の JSON で版が入っているキー
@@ -89,8 +94,8 @@ func currentVersion(j map[string]any, jerr, key string) (string, string) {
 	return strings.TrimPrefix(v, "v"), ""
 }
 
-// latestVersion は (版, 取れなかった理由) を返す。
-func latestVersion(repo string) (string, string) {
+// latestVersion は (版, 取れなかった理由) を返す。pattern はリリースのタグの形で、合わなければ取れなかったものとして扱う。
+func latestVersion(repo string, pattern *regexp.Regexp) (string, string) {
 	tag, err := func() (string, error) {
 		req, err := http.NewRequest("GET", fmt.Sprintf(latestURL, repo), nil)
 		if err != nil {
@@ -118,10 +123,11 @@ func latestVersion(repo string) (string, string) {
 		logVersionDetail(repo+" の最新の版を取得できない", err)
 		return "", "取得できない"
 	}
-	if tag == "" {
+	m := pattern.FindStringSubmatch(tag)
+	if m == nil {
 		return "", "取得できない"
 	}
-	return strings.TrimPrefix(tag, "v"), ""
+	return m[1], ""
 }
 
 var versionNumRe = regexp.MustCompile(`^(\d+(?:\.\d+)*)`)
@@ -237,7 +243,7 @@ func selfText() string { return selfLine(Version, "Go", buildCommit, buildDate) 
 func selfReport(checkLatest bool) (string, string) {
 	var new, newErr string
 	if checkLatest {
-		new, newErr = latestVersion(selfRepo)
+		new, newErr = latestVersion(selfRepo, selfTag)
 	}
 	level, part := latestPart(Version, new, newErr, checkLatest)
 	return level, selfText() + part
@@ -263,7 +269,7 @@ func VersionReport(cfg *Config) [][2]string {
 		cur, cerr := currentVersion(j, jerr, t.key)
 		var nv, nerr string
 		if check {
-			nv, nerr = latestVersion(t.repo)
+			nv, nerr = latestVersion(t.repo, anyTag)
 		}
 		built, _ := j["buildDate"].(string)
 		lv, msg := versionLine(t.name, cur, cerr, nv, nerr, check, built)

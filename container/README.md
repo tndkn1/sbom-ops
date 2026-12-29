@@ -75,13 +75,34 @@ CRITICAL だけを通知する。変えるときは自分の設定をマウン�
 ## 更新
 
 新しいリリースがあると、起動時と毎日の `run` のログ、Slack の通知の「バージョン」の欄に `最新 0.2.0 (更新あり)` と出る。
-自動では更新しない。リリースの内容を確かめてから、起動したときと同じ引数で作り直す (状態 DB はボリュームに残る):
+自動では更新しない。リリースの内容を確かめてから、起動したときと同じ引数で作り直す (状態 DB はボリュームに残る)。
 
-```sh
-docker pull ghcr.io/tndkn1/sbom-ops:0.2.0
-docker stop sbomops && docker rename sbomops sbomops-old     # 戻せるように残す
-docker run -d --name sbomops ... ghcr.io/tndkn1/sbom-ops:0.2.0
-```
+1. 新しいイメージを取り、退避先の名前が空いていることを確かめる。`sbomops-old` が表示されたら、
+   前回の退避が残っている。要らなければ `docker rm sbomops-old` で消し、要るなら別の名前に変えてから進む
+
+   ```sh
+   docker pull ghcr.io/tndkn1/sbom-ops:0.2.0
+   docker ps -a --filter name='^sbomops-old$'
+   ```
+
+2. 作り直す。止める前に名前を変えるので、名前が重複していれば、動いているコンテナに触れずに止まる
+
+   ```sh
+   docker rename sbomops sbomops-old \
+     && docker stop sbomops-old \
+     && docker run -d --name sbomops ... ghcr.io/tndkn1/sbom-ops:0.2.0     # ... は起動したときと同じ引数
+   docker logs sbomops      # 新しい版と「次回の run」が出ていること
+   ```
+
+3. うまくいかなかったら、止まったところに応じて元に戻す
+   - `docker rename` で失敗した: 何も変わっていない。1 に戻る (下のコマンドは実行しない)
+   - `docker stop` で失敗した: `docker rename sbomops-old sbomops && docker start sbomops`
+   - `docker run` で失敗した、または起動しても正しく動かない:
+
+     ```sh
+     docker rm -f sbomops      # 新しいコンテナを消す。できていなければ「No such container」と出るだけ
+     docker rename sbomops-old sbomops && docker start sbomops
+     ```
 
 ## 稼働中のコンテナのイメージも調べる
 
