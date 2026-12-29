@@ -2,7 +2,7 @@
 # コンテナの入口。
 #   daemon (既定)  毎日 SBOMOPS_RUN_AT (HH:MM、TZ の時刻) に sbomops run を実行し続ける。
 #                  SBOMOPS_RUN_ON_START=1 なら起動直後にも 1 回実行する
-#   それ以外       sbomops にそのまま渡す (例: run --dry-run / status / findings / test-notify)
+#   それ以外       sbomops にそのまま渡す (例: run --dry-run / status / findings / report / test-notify)
 set -eu
 
 run_once() {

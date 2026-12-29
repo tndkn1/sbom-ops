@@ -13,6 +13,7 @@ sbomops には Python 版 (`sbomops/`) と Go 版 (`go/`) の 2 つの実装が�
 | `cases/versions.json` | sbomops 自身の版の表示、syft / trivy の版の比較、表示する文、trivy の脆弱性 DB の表示、失敗したときの文言と URL の伏せ方 (`run` のログ・`versions`) | | |
 | `cases/normalize/*.json` | trivy の結果 → 検出レコード (`want` は生成) | | |
 | `cases/slack/*.json` | 通知内容 → Slack のペイロード (`want` は生成) | | |
+| `cases/report/*.json` | 状態 DB と SBOM → `report` の Markdown (`want` は生成) | | |
 | `scenarios/*.json` | 偽の syft / trivy (`fake/`) で日次の流れを通す | | |
 
 テストは `tests/test_spec.py` (Python) と `go/internal/sbomops/spec_test.go` (Go)。
@@ -22,7 +23,7 @@ sbomops には Python 版 (`sbomops/`) と Go 版 (`go/`) の 2 つの実装が�
 1. **Python 版を直す** (仕様の基準は Python 版)
 2. 入力を変えた・増やしたなら `spec/cases/` / `spec/scenarios/` を編集する。
    新しい振る舞いには、それを確かめるケースを足す
-3. `python3 spec/gen.py` で `want` (Slack のペイロード・正規化の結果) を作り直し、`git diff spec/` で差分を確認する
+3. `python3 spec/gen.py` で `want` (Slack のペイロード・正規化の結果・`report` の Markdown) を作り直し、`git diff spec/` で差分を確認する
 4. 既定値やスキーマを変えたら `defaults.json` / `schema.sql` も直し、Go 側へ写す:
    `cp spec/defaults.json spec/schema.sql go/internal/sbomops/`
 5. **Go 版を直す**。`cd go && go test ./...` が通るまで

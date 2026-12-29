@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import tempfile
 
 SPEC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "spec")
 
@@ -56,3 +57,36 @@ def render_slack(c: dict) -> dict:
     sc = merge(config.DEFAULTS["notify"]["slack"], c.get("slack"))
     pol = merge(config.DEFAULTS["notify"]["policy"], c.get("policy"))
     return SlackNotifier(sc, pol).render(report_from_json(c))
+
+
+def render_markdown(c: dict) -> list[str]:
+    """report ケースの runs・meta・units・findings を状態 DB に入れ、Markdown を行のリストで返す。
+    units の sbom は保存する SBOM の中身 (文字列ならそのまま書く。JSON として壊れたものを試すため)"""
+    from sbomops import report
+    from sbomops.store import Store
+    from sbomops.util import parse_iso
+    o = c.get("options") or {}
+    with tempfile.TemporaryDirectory() as d:
+        st = Store(os.path.join(d, "state.db"))
+
+        def insert(table: str, row: dict):
+            st.db.execute(f"INSERT INTO {table}({','.join(row)}) VALUES ({','.join('?' * len(row))})", [*row.values()])
+        try:
+            for r in c.get("runs") or []:
+                insert("runs", r)
+            for k, v in (c.get("meta") or {}).items():
+                st.set_meta(k, v)
+            for i, u in enumerate(c.get("units") or []):
+                u = dict(u)
+                sbom = u.pop("sbom", None)
+                if sbom is not None:
+                    u["sbom_path"] = os.path.join(d, f"{i}.cdx.json")
+                    with open(u["sbom_path"], "w", encoding="utf-8") as f:
+                        f.write(sbom if isinstance(sbom, str) else json.dumps(sbom))
+                insert("units", u)
+            for r in c.get("findings") or []:
+                insert("findings", merge(c["base_row"], r))
+            return report.render(st, c["host"], parse_iso(c["now"]), show_all=o.get("all", False),
+                                 unit=o.get("unit"), with_packages=not o.get("no_packages", False)).split("\n")
+        finally:
+            st.close()

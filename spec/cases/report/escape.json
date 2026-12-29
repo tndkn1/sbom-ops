@@ -1,0 +1,121 @@
+{
+  "_doc": "外から来た名前・概要・URL で表や見出しが崩れず、HTML やリンクが入らない。sbom が文字列なのは、単独のサロゲートをファイルに書けないため",
+  "host": "a|b`c\n\n# x <img src=x>\\",
+  "now": "2026-11-24T03:04:05+00:00",
+  "options": {},
+  "runs": [],
+  "meta": {
+    "trivy_db_updated_at": "broken"
+  },
+  "base_row": {
+    "key": "",
+    "unit": "os",
+    "vuln_id": "CVE-0",
+    "pkg": "p",
+    "pkg_type": "ubuntu",
+    "version": "1.0",
+    "fixed": "1.1",
+    "vstatus": "fixed",
+    "severity": "HIGH",
+    "title": "",
+    "url": "",
+    "location": "",
+    "purl": "pkg:deb/ubuntu/p@1.0",
+    "kev": 0,
+    "epss": null,
+    "class": "active",
+    "eligible": 1,
+    "state": "open",
+    "first_seen": "2026-11-01",
+    "last_seen": "2026-11-24",
+    "resolved_at": null,
+    "last_notified": null
+  },
+  "units": [
+    {
+      "id": "u",
+      "type": "dir",
+      "last_scan_ts": 1795456800,
+      "last_scan_status": "ok",
+      "last_match_status": "ok",
+      "sbom": "{\"components\": [{\"type\": \"library\", \"name\": \"a|b`c\\n\\n# x\\u2028<img src=x>\\\\\", \"version\": \"1|2\", \"properties\": [{\"name\": \"syft:package:type\", \"value\": \"<b>npm</b>\"}]}, {\"type\": \"library\", \"name\": \"@scope/x\", \"version\": \"</details>\", \"properties\": [{\"name\": \"syft:package:type\", \"value\": \"npm\"}]}, {\"type\": \"library\", \"name\": \"\\ud800\", \"version\": \"\", \"properties\": [{\"name\": \"syft:package:type\", \"value\": \"npm\"}]}]}",
+      "source": "dir:/tmp/a|b"
+    }
+  ],
+  "findings": [
+    {
+      "key": "1",
+      "unit": "u",
+      "vuln_id": "CVE-1](http://evil.example)",
+      "pkg": "a|b`c\n\n# x <img src=x>\\",
+      "version": "1|2",
+      "fixed": "`2`",
+      "location": "/tmp/a|b\nc",
+      "title": "[x](http://evil.example) *b* _i_ ~s~ &amp; a|b`c\n\n# x <img src=x>\\",
+      "url": "javascript:alert(1)"
+    },
+    {
+      "key": "2",
+      "unit": "u",
+      "vuln_id": "CVE-2",
+      "url": "https://ok.example/) [x](http://evil.example"
+    },
+    {
+      "key": "3",
+      "unit": "u",
+      "vuln_id": "CVE-3",
+      "url": "https://ok.example/a?b=1&c=2\n"
+    }
+  ],
+  "want": [
+    "# SBOM と脆弱性の一覧: `a\\|b'c # x <img src=x>\\`",
+    "",
+    "- 作成: 2026-11-24 03:04 UTC",
+    "- 最後の run: -",
+    "- trivy DB: -",
+    "",
+    "## 概要",
+    "",
+    "| 重大度 | 未解消 | 修正版あり | KEV | 通知対象 |",
+    "|---|---:|---:|---:|---:|",
+    "| CRITICAL | 0 | 0 | 0 | 0 |",
+    "| HIGH | 3 | 3 | 0 | 3 |",
+    "| MEDIUM | 0 | 0 | 0 | 0 |",
+    "| LOW | 0 | 0 | 0 | 0 |",
+    "| UNKNOWN | 0 | 0 | 0 | 0 |",
+    "| 計 | 3 | 3 | 0 | 3 |",
+    "",
+    "件数は検出の数 (同じ脆弱性でも場所ごとに数える)。ノイズ・受容に分類した 0 件は含まない。",
+    "",
+    "## 脆弱性 (通知対象 3 件)",
+    "",
+    "通知条件を満たすものだけを載せている。すべて見るには `--all` を付ける。",
+    "",
+    "### HIGH (3 件)",
+    "",
+    "| ID | パッケージ | 現行の版 | 修正版 | KEV / EPSS | 概要 | 場所 |",
+    "|---|---|---|---|---|---|---|",
+    "| CVE-1\\](http://evil.example) | `a\\|b'c # x <img src=x>\\` | `1\\|2` | `'2'` | - | \\[x\\](http://evil.example) \\*b\\* \\_i\\_ \\~s\\~ \\&amp; a\\|b\\`c # x \\<img src=x\\>\\\\ | `u` `/tmp/a\\|b c` |",
+    "| CVE-2 | `p` | `1.0` | `1.1` | - | - | `u` |",
+    "| CVE-3 | `p` | `1.0` | `1.1` | - | - | `u` |",
+    "",
+    "## SBOM (1 対象)",
+    "",
+    "| 対象 | スキャン元 | SBOM の作成 | 状態 | パッケージ | 未解消 | 通知対象 |",
+    "|---|---|---|---|---:|---:|---:|",
+    "| `u` | `dir:/tmp/a\\|b` | 2026-11-23 18:00 UTC | ok | 3 | 3 | 3 |",
+    "",
+    "### `u` (3 パッケージ)",
+    "",
+    "<details><summary>一覧を開く</summary>",
+    "",
+    "| パッケージ | 版 | 種類 |",
+    "|---|---|---|",
+    "| `@scope/x` | `</details>` | npm |",
+    "| `a\\|b'c # x <img src=x>\\` | `1\\|2` | \\<b\\>npm\\</b\\> |",
+    "| `�` | - | npm |",
+    "",
+    "</details>",
+    ""
+  ]
+}
