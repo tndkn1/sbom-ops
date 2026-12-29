@@ -1,0 +1,407 @@
+{
+  "_doc": "--all: ノイズ・受容・通知条件外・未知の重大度も分類付きで載せる",
+  "host": "web-01",
+  "now": "2026-11-24T03:04:05+00:00",
+  "options": {
+    "all": true,
+    "no_packages": true
+  },
+  "runs": [
+    {
+      "started": "2026-11-22T18:00:00+00:00",
+      "finished": "2026-11-22T18:10:00+00:00",
+      "result": "warn"
+    },
+    {
+      "started": "2026-11-23T18:00:00+00:00",
+      "finished": "2026-11-23T18:10:00+00:00",
+      "result": "notify_failed"
+    },
+    {
+      "started": "2026-11-24T03:00:00+00:00",
+      "result": "running"
+    }
+  ],
+  "meta": {
+    "trivy_db_updated_at": "2026-11-23T13:15:19.495463687Z"
+  },
+  "base_row": {
+    "key": "",
+    "unit": "os",
+    "vuln_id": "CVE-0",
+    "pkg": "p",
+    "pkg_type": "ubuntu",
+    "version": "1.0",
+    "fixed": "1.1",
+    "vstatus": "fixed",
+    "severity": "HIGH",
+    "title": "",
+    "url": "",
+    "location": "",
+    "purl": "pkg:deb/ubuntu/p@1.0",
+    "kev": 0,
+    "epss": null,
+    "class": "active",
+    "eligible": 1,
+    "state": "open",
+    "first_seen": "2026-11-01",
+    "last_seen": "2026-11-24",
+    "resolved_at": null,
+    "last_notified": null
+  },
+  "units": [
+    {
+      "id": "os",
+      "type": "os-packages",
+      "last_scan_ts": 1795543200.9,
+      "last_scan_status": "ok",
+      "last_match_status": "ok",
+      "sbom": {
+        "components": [
+          {
+            "type": "library",
+            "name": "zlib1g",
+            "version": "1.3",
+            "properties": [
+              {
+                "name": "syft:package:foundBy",
+                "value": "x"
+              },
+              {
+                "name": "syft:package:type",
+                "value": "deb"
+              }
+            ]
+          },
+          {
+            "type": "library",
+            "name": "openssl",
+            "version": "3.0.13",
+            "properties": [
+              {
+                "name": "syft:package:foundBy",
+                "value": "x"
+              },
+              {
+                "name": "syft:package:type",
+                "value": "deb"
+              }
+            ]
+          },
+          {
+            "type": "library",
+            "name": "openssl",
+            "version": "3.0.13",
+            "properties": [
+              {
+                "name": "syft:package:foundBy",
+                "value": "x"
+              },
+              {
+                "name": "syft:package:type",
+                "value": "deb"
+              }
+            ]
+          },
+          {
+            "type": "operating-system",
+            "name": "ubuntu",
+            "version": "24.04"
+          }
+        ]
+      },
+      "source": "dir:/"
+    },
+    {
+      "id": "proj:home-a-app",
+      "type": "dir",
+      "last_scan_ts": 1795456800,
+      "last_scan_status": "failed",
+      "last_match_status": "failed",
+      "sbom": {
+        "components": [
+          {
+            "type": "library",
+            "name": "lodash",
+            "version": "4.17.20",
+            "properties": [
+              {
+                "name": "syft:package:foundBy",
+                "value": "x"
+              },
+              {
+                "name": "syft:package:type",
+                "value": "npm"
+              }
+            ]
+          },
+          {
+            "type": "library",
+            "name": "lodash",
+            "version": "4.17.19",
+            "properties": [
+              {
+                "name": "syft:package:foundBy",
+                "value": "x"
+              },
+              {
+                "name": "syft:package:type",
+                "value": "npm"
+              }
+            ]
+          },
+          {
+            "type": "library",
+            "name": "core",
+            "version": "1.0",
+            "properties": [
+              {
+                "name": "syft:package:foundBy",
+                "value": "x"
+              },
+              {
+                "name": "syft:package:type",
+                "value": "java-archive"
+              }
+            ],
+            "group": "org.example"
+          },
+          {
+            "type": "file",
+            "name": "/home/a/app/x"
+          },
+          {
+            "type": "application",
+            "name": "tool"
+          }
+        ]
+      },
+      "source": "dir:/home/a/app"
+    },
+    {
+      "id": "empty",
+      "type": "dir",
+      "last_scan_ts": 1795456800,
+      "last_scan_status": "ok",
+      "last_match_status": "ok",
+      "sbom": {},
+      "source": "dir:/home/a/空"
+    },
+    {
+      "id": "broken",
+      "type": "dir",
+      "last_scan_ts": 1795456800,
+      "last_scan_status": "ok",
+      "last_match_status": "failed",
+      "sbom": "{",
+      "source": "dir:/srv/b"
+    },
+    {
+      "id": "never",
+      "type": "image",
+      "last_scan_status": "failed",
+      "source": "docker:web"
+    }
+  ],
+  "findings": [
+    {
+      "key": "a1",
+      "vuln_id": "CVE-2026-1000",
+      "pkg": "openssl",
+      "version": "3.0.13",
+      "fixed": "3.0.14",
+      "severity": "CRITICAL",
+      "url": "https://avd.aquasec.com/nvd/cve-2026-1000",
+      "title": "openssl: remote code execution",
+      "kev": 1,
+      "epss": 0.973
+    },
+    {
+      "key": "b1",
+      "unit": "proj:home-a-app",
+      "vuln_id": "CVE-2026-2001",
+      "pkg": "lodash",
+      "version": "4.17.20",
+      "fixed": "4.17.21",
+      "severity": "CRITICAL",
+      "location": "/home/a/app/1/package.json",
+      "epss": 0.004
+    },
+    {
+      "key": "b2",
+      "unit": "proj:home-a-app",
+      "vuln_id": "CVE-2026-2001",
+      "pkg": "lodash",
+      "version": "4.17.20",
+      "fixed": "4.17.21",
+      "severity": "CRITICAL",
+      "location": "/home/a/app/2/package.json",
+      "epss": 0.004
+    },
+    {
+      "key": "b3",
+      "unit": "proj:home-a-app",
+      "vuln_id": "CVE-2026-2001",
+      "pkg": "lodash",
+      "version": "4.17.20",
+      "fixed": "4.17.21",
+      "severity": "CRITICAL",
+      "location": "/home/a/app/3/package.json",
+      "epss": 0.004
+    },
+    {
+      "key": "b4",
+      "unit": "proj:home-a-app",
+      "vuln_id": "CVE-2026-2001",
+      "pkg": "lodash",
+      "version": "4.17.20",
+      "fixed": "4.17.21",
+      "severity": "CRITICAL",
+      "location": "/home/a/app/4/package.json",
+      "epss": 0.004
+    },
+    {
+      "key": "b5",
+      "unit": "proj:home-a-app",
+      "vuln_id": "CVE-2026-2001",
+      "pkg": "lodash",
+      "version": "4.17.20",
+      "fixed": "4.17.21",
+      "severity": "CRITICAL",
+      "location": "/home/a/app/5/package.json",
+      "epss": 0.004
+    },
+    {
+      "key": "b6",
+      "unit": "proj:home-a-app",
+      "vuln_id": "CVE-2026-2001",
+      "pkg": "lodash",
+      "version": "4.17.20",
+      "fixed": "4.17.21",
+      "severity": "CRITICAL",
+      "location": "/home/a/app/6/package.json",
+      "epss": 0.004
+    },
+    {
+      "key": "b7",
+      "unit": "proj:home-a-app",
+      "vuln_id": "CVE-2026-2001",
+      "pkg": "lodash",
+      "version": "4.17.20",
+      "fixed": "4.17.21",
+      "severity": "CRITICAL",
+      "location": "/home/a/app/7/package.json",
+      "epss": 0.004
+    },
+    {
+      "key": "c1",
+      "unit": "proj:home-a-app",
+      "vuln_id": "CVE-2026-2001",
+      "pkg": "lodash",
+      "version": "4.17.19",
+      "fixed": "4.17.21",
+      "severity": "CRITICAL",
+      "location": "/home/a/app/old/package.json",
+      "epss": 0.01
+    },
+    {
+      "key": "d1",
+      "vuln_id": "CVE-2026-3000",
+      "pkg": "zlib1g",
+      "fixed": "",
+      "vstatus": "affected",
+      "eligible": 0,
+      "title": "zlib: no fix"
+    },
+    {
+      "key": "e1",
+      "vuln_id": "CVE-2026-4000",
+      "pkg": "linux-image-6.8.0-1",
+      "class": "noise:old-kernel",
+      "eligible": 0
+    },
+    {
+      "key": "e2",
+      "vuln_id": "CVE-2026-4001",
+      "pkg": "curl",
+      "class": "suppressed:accepted",
+      "eligible": 0,
+      "severity": "LOW"
+    },
+    {
+      "key": "f1",
+      "vuln_id": "CVE-2026-5000",
+      "pkg": "odd",
+      "severity": "NEGLIGIBLE",
+      "eligible": 0
+    },
+    {
+      "key": "g1",
+      "vuln_id": "CVE-2026-6000",
+      "pkg": "gone",
+      "state": "resolved",
+      "resolved_at": "2026-11-20"
+    }
+  ],
+  "want": [
+    "# SBOM と脆弱性の一覧: `web-01`",
+    "",
+    "- 作成: 2026-11-24 03:04 UTC",
+    "- 最後の run: 2026-11-23 18:00 UTC (notify\\_failed)",
+    "- trivy DB: 2026-11-23 13:15 UTC",
+    "",
+    "## 概要",
+    "",
+    "| 重大度 | 未解消 | 修正版あり | KEV | 通知対象 |",
+    "|---|---:|---:|---:|---:|",
+    "| CRITICAL | 9 | 9 | 1 | 9 |",
+    "| HIGH | 1 | 0 | 0 | 0 |",
+    "| MEDIUM | 0 | 0 | 0 | 0 |",
+    "| LOW | 0 | 0 | 0 | 0 |",
+    "| UNKNOWN | 1 | 1 | 0 | 0 |",
+    "| 計 | 11 | 10 | 1 | 9 |",
+    "",
+    "件数は検出の数 (同じ脆弱性でも場所ごとに数える)。ノイズ・受容に分類した 2 件は含まない。",
+    "",
+    "## 脆弱性 (未解消のすべて 13 件)",
+    "",
+    "### CRITICAL (9 件)",
+    "",
+    "| ID | パッケージ | 現行の版 | 修正版 | KEV / EPSS | 分類 | 概要 | 場所 |",
+    "|---|---|---|---|---|---|---|---|",
+    "| [CVE-2026-1000](https://avd.aquasec.com/nvd/cve-2026-1000) | `openssl` | `3.0.13` | `3.0.14` | **KEV** / 0.97 | 通知対象 | openssl: remote code execution | `os` |",
+    "| CVE-2026-2001 | `lodash` | `4.17.19` | `4.17.21` | 0.01 | 通知対象 | - | `proj:home-a-app` `/home/a/app/old/package.json` |",
+    "| CVE-2026-2001 | `lodash` | `4.17.20` | `4.17.21` | 0.01 未満 | 通知対象 | - | `proj:home-a-app` `/home/a/app/1/package.json`<br>`proj:home-a-app` `/home/a/app/2/package.json`<br>`proj:home-a-app` `/home/a/app/3/package.json`<br>`proj:home-a-app` `/home/a/app/4/package.json`<br>`proj:home-a-app` `/home/a/app/5/package.json`<br>ほか 2 か所 |",
+    "",
+    "### HIGH (2 件)",
+    "",
+    "| ID | パッケージ | 現行の版 | 修正版 | KEV / EPSS | 分類 | 概要 | 場所 |",
+    "|---|---|---|---|---|---|---|---|",
+    "| CVE-2026-3000 | `zlib1g` | `1.0` | なし | - | 通知条件外 | zlib: no fix | `os` |",
+    "| CVE-2026-4000 | `linux-image-6.8.0-1` | `1.0` | `1.1` | - | `noise:old-kernel` | - | `os` |",
+    "",
+    "### LOW (1 件)",
+    "",
+    "| ID | パッケージ | 現行の版 | 修正版 | KEV / EPSS | 分類 | 概要 | 場所 |",
+    "|---|---|---|---|---|---|---|---|",
+    "| CVE-2026-4001 | `curl` | `1.0` | `1.1` | - | `suppressed:accepted` | - | `os` |",
+    "",
+    "### UNKNOWN (1 件)",
+    "",
+    "| ID | パッケージ | 現行の版 | 修正版 | KEV / EPSS | 分類 | 概要 | 場所 |",
+    "|---|---|---|---|---|---|---|---|",
+    "| CVE-2026-5000 | `odd` | `1.0` | `1.1` | - | 通知条件外 | - | `os` |",
+    "",
+    "## SBOM (5 対象)",
+    "",
+    "| 対象 | スキャン元 | SBOM の作成 | 状態 | パッケージ | 未解消 | 通知対象 |",
+    "|---|---|---|---|---:|---:|---:|",
+    "| `broken` | `dir:/srv/b` | 2026-11-23 18:00 UTC | 照合失敗 | 読めない | 0 | 0 |",
+    "| `never` | `docker:web` | - | スキャン失敗 | - | 0 | 0 |",
+    "| `os` | `dir:/` | 2026-11-24 18:00 UTC | ok | 2 | 3 | 1 |",
+    "| `proj:home-a-app` | `dir:/home/a/app` | 2026-11-23 18:00 UTC | スキャン・照合失敗 | 4 | 8 | 8 |",
+    "",
+    "パッケージが見つからなかった対象 (1): `empty`",
+    ""
+  ]
+}

@@ -15,6 +15,7 @@ sbomops run          期限の来た対象の SBOM を作り、全 SBOM を照�
 sbomops status       対象ごとのスキャン状況と未解消の件数
 sbomops targets      設定から展開したスキャン単位と、次回スキャンの要否
 sbomops findings     検出の一覧 (既定: 通知条件を満たす未解消のもの)
+sbomops report       SBOM のパッケージと検出の一覧を Markdown で標準出力に出す
 sbomops assess       通知対象を AI (claude / codex) で評価して表示
 sbomops test-notify  テスト通知を送る (--dry-run でペイロードを表示するだけ)
 sbomops versions     sbomops の版、syft / trivy の現行の版と最新の版 (GitHub Releases)、trivy の脆弱性 DB の版
@@ -107,6 +108,17 @@ def cmd_findings(a, cfg) -> int:
     return 0
 
 
+def cmd_report(a, cfg) -> int:
+    from . import report
+    st = pipeline.open_store(cfg)
+    try:
+        sys.stdout.write(report.render(st, cfg["host_label"], now(), show_all=a.all, unit=a.unit,
+                                       with_packages=not a.no_packages))
+    finally:
+        st.close()
+    return 0
+
+
 def cmd_assess(a, cfg) -> int:
     from . import assess
     st = pipeline.open_store(cfg)
@@ -173,6 +185,10 @@ def main(argv=None) -> int:
     f.add_argument("--unit", help="unit で絞り込む (* 可)")
     f.add_argument("--limit", type=int, default=0)
     f.add_argument("--json", action="store_true")
+    m = sub.add_parser("report", help="SBOM と検出の一覧を Markdown で出す")
+    m.add_argument("--all", action="store_true", help="ノイズ・受容・通知条件外の検出も含める")
+    m.add_argument("--unit", help="unit で絞り込む (* 可)")
+    m.add_argument("--no-packages", action="store_true", help="対象ごとのパッケージの一覧を省く")
     s = sub.add_parser("assess")
     s.add_argument("--limit", type=int, default=None)
     t = sub.add_parser("test-notify")
@@ -191,7 +207,7 @@ def main(argv=None) -> int:
     setup_logging(a.verbose, logfile)
     os.umask(0o077)
     fn = {"run": cmd_run, "status": cmd_status, "targets": cmd_targets, "findings": cmd_findings,
-          "assess": cmd_assess, "test-notify": cmd_test_notify, "versions": cmd_versions}[a.cmd]
+          "report": cmd_report, "assess": cmd_assess, "test-notify": cmd_test_notify, "versions": cmd_versions}[a.cmd]
     try:
         return fn(a, cfg)
     except pipeline.Locked as e:

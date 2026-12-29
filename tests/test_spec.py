@@ -26,7 +26,7 @@ from sbomops.notify.slack import SlackNotifier  # noqa: E402
 from sbomops.store import Store  # noqa: E402
 from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name, strip_urls, unique_names  # noqa: E402
 from tests import fake_tools  # noqa: E402
-from tests.spec_support import SPEC, load, merge, render_slack  # noqa: E402
+from tests.spec_support import SPEC, load, merge, render_markdown, render_slack  # noqa: E402
 
 
 class DefaultsTest(unittest.TestCase):
@@ -278,6 +278,31 @@ class SlackSpecTest(unittest.TestCase):
                 with open(p, encoding="utf-8") as f:
                     c = json.load(f)
                 self.assertEqual(render_slack(c), c["want"])
+
+
+class ReportSpecTest(unittest.TestCase):
+    def test_golden(self):
+        files = sorted(glob.glob(os.path.join(SPEC, "cases", "report", "*.json")))
+        self.assertTrue(files, "spec/cases/report がない")
+        for p in files:
+            with self.subTest(case=os.path.basename(p)):
+                with open(p, encoding="utf-8") as f:
+                    c = json.load(f)
+                self.assertEqual(render_markdown(c), c["want"])
+
+    def test_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = os.path.join(d, "cfg.json")
+            with open(cfg, "w") as f:
+                json.dump({"data_dir": os.path.join(d, "data"), "host_label": "h"}, f)
+            out = io.StringIO()
+            self.addCleanup(os.umask, os.umask(0o077))        # main が変えるので戻す
+            self.addCleanup(logging.getLogger("sbomops").handlers.clear)
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(cli.main(["-c", cfg, "report", "--all", "--unit", "x*", "--no-packages"]), 0)
+        self.assertTrue(out.getvalue().startswith("# SBOM と脆弱性の一覧: `h`\n"))
+        self.assertIn("対象の絞り込み: `x*`", out.getvalue())
+        self.assertIn("未解消のすべて 0 件", out.getvalue())
 
 
 def _subst(obj, m: dict):

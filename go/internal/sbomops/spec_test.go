@@ -728,6 +728,89 @@ func diffPayload(t *testing.T, name string, got, want any) {
 	}
 }
 
+// ---------------------------------------------------------------- report (Markdown)
+
+func TestSpecReport(t *testing.T) {
+	files, _ := filepath.Glob(filepath.Join(specDir, "cases", "report", "*.json"))
+	if len(files) == 0 {
+		t.Fatal("spec/cases/report がない")
+	}
+	for _, f := range files {
+		t.Run(filepath.Base(f), func(t *testing.T) {
+			var c struct {
+				Host    string `json:"host"`
+				Now     string `json:"now"`
+				Options struct {
+					All        bool   `json:"all"`
+					Unit       string `json:"unit"`
+					NoPackages bool   `json:"no_packages"`
+				} `json:"options"`
+				Runs     []map[string]any `json:"runs"`
+				Meta     map[string]any   `json:"meta"`
+				BaseRow  map[string]any   `json:"base_row"`
+				Units    []map[string]any `json:"units"`
+				Findings []map[string]any `json:"findings"`
+				Want     []string         `json:"want"`
+			}
+			loadSpec(t, strings.TrimPrefix(f, specDir+"/"), &c)
+			d := t.TempDir()
+			st, err := OpenStore(filepath.Join(d, "state.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			insert := func(table string, row map[string]any) {
+				t.Helper()
+				var cols, ph []string
+				var args []any
+				for k, v := range row {
+					cols, ph, args = append(cols, k), append(ph, "?"), append(args, v)
+				}
+				if _, err := st.DB.Exec("INSERT INTO "+table+"("+strings.Join(cols, ",")+") VALUES ("+
+					strings.Join(ph, ",")+")", args...); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, r := range c.Runs {
+				insert("runs", r)
+			}
+			for k, v := range c.Meta {
+				if err := st.SetMeta(k, v); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for i, u := range c.Units {
+				if sbom, ok := u["sbom"]; ok {
+					delete(u, "sbom")
+					var b []byte
+					if s, ok := sbom.(string); ok {
+						b = []byte(s)
+					} else {
+						b, _ = json.Marshal(sbom)
+					}
+					p := filepath.Join(d, fmt.Sprintf("%d.cdx.json", i))
+					if err := os.WriteFile(p, b, 0o600); err != nil {
+						t.Fatal(err)
+					}
+					u["sbom_path"] = p
+				}
+				insert("units", u)
+			}
+			for _, r := range c.Findings {
+				insert("findings", mergeAny(c.BaseRow, r))
+			}
+			now, _ := ParseISO(c.Now)
+			got, err := RenderReport(st, c.Host, now, ReportOptions{c.Options.All, c.Options.Unit, c.Options.NoPackages})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if lines := strings.Split(got, "\n"); !reflect.DeepEqual(lines, c.Want) {
+				diffPayload(t, filepath.Base(f), lines, c.Want)
+			}
+		})
+	}
+}
+
 // ---------------------------------------------------------------- シナリオ
 
 type scenario struct {

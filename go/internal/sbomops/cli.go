@@ -16,6 +16,7 @@ const usage = `sbomops-go run          期限の来た対象の SBOM を作り�
 sbomops-go status       対象ごとのスキャン状況と未解消の件数
 sbomops-go targets      設定から展開したスキャン単位と、次回スキャンの要否
 sbomops-go findings     検出の一覧 (既定: 通知条件を満たす未解消のもの)
+sbomops-go report       SBOM のパッケージと検出の一覧を Markdown で標準出力に出す
 sbomops-go assess       通知対象を AI (claude / codex) で評価して表示
 sbomops-go test-notify  テスト通知を送る (--dry-run でペイロードを表示するだけ)
 sbomops-go versions     sbomops の版、syft / trivy の現行の版と最新の版 (GitHub Releases)、trivy の脆弱性 DB の版
@@ -79,6 +80,8 @@ func Main(argv []string, stdout, stderr io.Writer) int {
 		rc, err = cmdTargets(cfg, g.verbose, stdout)
 	case "findings":
 		rc, err = cmdFindings(cfg, args, stdout, stderr)
+	case "report":
+		rc, err = cmdReport(cfg, args, stdout, stderr)
 	case "assess":
 		rc, err = cmdAssess(cfg, args, stdout, stderr)
 	case "test-notify":
@@ -324,6 +327,29 @@ func cmdFindings(cfg *Config, args []string, w, stderr io.Writer) (int, error) {
 	}
 	fmt.Fprintf(w, "計 %d 件\n", len(rows))
 	return 0, nil
+}
+
+func cmdReport(cfg *Config, args []string, w, stderr io.Writer) (int, error) {
+	fs := flag.NewFlagSet("report", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var o ReportOptions
+	fs.BoolVar(&o.All, "all", false, "ノイズ・受容・通知条件外の検出も含める")
+	fs.StringVar(&o.Unit, "unit", "", "unit で絞り込む (* 可)")
+	fs.BoolVar(&o.NoPackages, "no-packages", false, "対象ごとのパッケージの一覧を省く")
+	if err := fs.Parse(args); err != nil {
+		return 2, nil
+	}
+	st, err := OpenDataStore(cfg)
+	if err != nil {
+		return 1, err
+	}
+	defer st.Close()
+	text, err := RenderReport(st, cfg.HostLabel, Now(), o)
+	if err != nil {
+		return 1, err
+	}
+	_, err = io.WriteString(w, text)
+	return 0, err
 }
 
 func cmdAssess(cfg *Config, args []string, w, stderr io.Writer) (int, error) {

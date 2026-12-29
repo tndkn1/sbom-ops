@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
 from sbomops import match  # noqa: E402
-from tests.spec_support import report_from_json, render_slack  # noqa: E402
+from tests.spec_support import render_markdown, render_slack  # noqa: E402
 
 
 def dump(path, obj):
@@ -47,7 +47,16 @@ def slack_cases():
         dump(p, c)
 
 
+def report_cases():
+    for p in sorted(glob.glob(os.path.join(HERE, "cases", "report", "*.json"))):
+        with open(p, encoding="utf-8") as f:
+            c = json.load(f)
+        c["want"] = render_markdown(c)
+        dump(p, c)
+
+
 if __name__ == "__main__":
     normalize_cases()
     slack_cases()
+    report_cases()
     print("spec の期待値を更新しました。git diff spec/ で確認してください")

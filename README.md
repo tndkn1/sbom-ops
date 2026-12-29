@@ -128,11 +128,21 @@ sbomops status                # 単位ごとの最終スキャン・所要時間
 sbomops targets [-v]          # 設定から展開した単位と、次回スキャンするか (-v は syft の引数も)
 sbomops versions              # sbomops の版、syft / trivy の現行の版と最新の版、trivy の脆弱性 DB の版
 sbomops findings [--all] [--unit 'proj:*'] [--json]
+sbomops report [--all] [--unit 'proj:*'] [--no-packages] > report.md   # SBOM と検出の一覧を Markdown で出す
 sbomops assess [--limit N]    # 通知対象を AI で評価して表示
 sbomops test-notify [--dry-run]
 ```
 
 `sbomops -v ...` で詳細ログ。設定ファイルは `-c`、`$SBOMOPS_CONFIG`、`/etc/sbomops/config.yaml` の順に探す。
+
+`sbomops report` は、前回の `run` の結果から次の一覧を Markdown で標準出力に出す (スキャンや照合はしない)。
+
+- 概要: 重大度ごとの未解消・修正版あり・KEV・通知対象の件数
+- 脆弱性: 重大度ごとの表。同じ脆弱性・パッケージ・版は 1 行にまとめ、場所は 5 か所まで出す。
+  既定は通知条件を満たすものだけで、`--all` ではノイズ・受容・通知条件外も分類付きで載せる
+- SBOM: 対象ごとの作成日時・状態・件数と、パッケージの一覧 (折りたたみ)。`--no-packages` で一覧を省く
+
+ホスト名・パス・未修正の脆弱性を含むので、置き場所と共有先に注意する。
 
 時刻は内部 (状態 DB・ログ・ファイル名・コマンドの表示・受容リストの期限) ではすべて UTC で扱う。
 Slack の通知だけ `2026-12-15 13:08 UTC (2026-12-15 22:08 JST)` のように日本時間を併記する。
