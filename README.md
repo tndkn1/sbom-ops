@@ -107,11 +107,11 @@ syft / trivy はパッケージなので、OS のパッケージと一緒に更�
 - 現行の版と最新の版 (GitHub Releases) は毎回の `run` の開始時にログに出る (`tools: trivy: 現行 0.76.2 / 最新 0.77.0 (更新あり)`)。
   trivy の脆弱性 DB の版 (スキーマ)・作成日時・取得日時も出す (`tools: trivy DB: v2 / 作成 2026-12-15 13:08 UTC / 取得 2026-12-15 18:00 UTC`)。
   `sbomops versions` でも表示できる。コンテナは起動時にも出す。GitHub に問い合わせたくなければ `tools.check_latest: false`
+- sbomops 自身も同じように最新のリリースを調べ、新しいものがあれば `最新 0.2.0 (更新あり)` と出す。自動では更新しない ([ADR 0019](docs/adr/0019-notify-new-release-only.md))
 - 脆弱性 DB は毎回の実行で trivy が自動で更新するので、DB のためにバイナリを入れ直す必要はない
 - 以前の install.sh が `/opt/sbomops/bin/` に置いた syft / trivy は、`./install.sh` を再実行すると削除される
   (残っているとパッケージ版より優先して使われるため)
-- コンテナ版は、イメージに入っている版を使う。`docker pull ghcr.io/tndkn1/sbom-ops:latest` してから作り直す。
-  新しいリリースが出たら自動で作り直すこともできる ([container/](container/README.md) の「自動更新」)
+- コンテナ版は、イメージに入っている版を使う。`docker pull ghcr.io/tndkn1/sbom-ops:latest` してから作り直す
 
 ログ:
 

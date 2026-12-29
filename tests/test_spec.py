@@ -94,7 +94,22 @@ class VersionsSpecTest(unittest.TestCase):
                 self.assertEqual(slack._jst(versions.db_line(x["json"])), x["slack"])
         for x in self.c["self_line"]:
             self.assertEqual(versions.self_line(*x["args"]), x["want"])
+        for x in self.c["self_latest"]:
+            level, s = versions.latest_part(*x["args"])
+            self.assertEqual([level, s], x["want"])
         self.assertEqual(__version__, self.c["version"])
+
+    def test_self_update(self):
+        """sbomops 自身も最新のリリースを調べ、更新があれば警告にする。check_latest: false なら問い合わせない"""
+        def latest(repo):
+            asked.append(repo)
+            return "99.0.0", ""
+        for check, want in ((True, ("WARNING", " / 最新 99.0.0 (更新あり)")), (False, ("INFO", " / 最新 - (tools.check_latest: false)"))):
+            asked = []
+            with mock.patch("sbomops.versions.latest", latest):
+                level, s = versions.self_report(check)
+            self.assertEqual((level, s), (want[0], versions.self_text() + want[1]))
+            self.assertEqual(asked, ["tndkn1/sbom-ops"] if check else [])
 
     def test_report_with_fake_tools(self):
         with tempfile.TemporaryDirectory() as d:
@@ -104,7 +119,7 @@ class VersionsSpecTest(unittest.TestCase):
                 got = [msg for _, msg in versions.report(cfg)]
                 op.assert_not_called()
             # 先頭は sbomops 自身の版 (実装ごとに違う)
-            self.assertEqual(got, [versions.self_report()] + self.c["report"])
+            self.assertEqual(got, [versions.self_report(False)[1]] + self.c["report"])
 
     def test_strip_urls(self):
         for s, want in self.c["strip_urls"]:
@@ -118,7 +133,7 @@ class VersionsSpecTest(unittest.TestCase):
         cfg["notify"]["slack"]["enabled"] = False
         # 100 字で切る前に URL を伏せること
         err = urllib.error.URLError("proxy http://u:DUMMYTOKEN" + "x" * 100 + "@proxy.example/ failed")
-        want = [versions.self_report()] + self.c["report_failed"]
+        want = [versions.self_text() + " / 最新 ? (取得できない)"] + self.c["report_failed"]
         with mock.patch("urllib.request.urlopen", side_effect=err), self.assertLogs("sbomops", "INFO") as logs:
             vers = pipeline.log_versions(cfg)                     # run
             rp = notify.Report(host="h", date="2026-01-01")

@@ -288,7 +288,7 @@ def log_versions(cfg: dict) -> dict:
         rep = versions.report(cfg)
     except Exception as e:  # noqa: BLE001
         log.warning("tools: 版を調べられない: %s", strip_urls(str(e)))
-        return {"tools": [versions.self_report()], "db": ""}
+        return {"tools": [versions.self_text()], "db": ""}
     for level, msg in rep:
         (log.warning if level == "WARNING" else log.info)("tools: %s", msg)
     msgs = [msg for _, msg in rep]

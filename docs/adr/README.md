@@ -49,4 +49,4 @@ sbomops で下した設計上の判断を、1 件 1 ファイルで残す。コ�
 | [0016](0016-sbom-source.md) | SBOM の生成元をスキャン成功時に記録する | 採用 |
 | [0017](0017-summarize-timings-in-notification.md) | 通知の調査時間は全体の 1 行にまとめ、失敗した対象だけを個別に出す | 採用 |
 | [0018](0018-utc-internally-jst-in-slack.md) | 内部の時刻は UTC だけで扱い、Slack の通知にだけ日本時間を併記する | 採用 |
-| [0019](0019-host-side-container-update.md) | コンテナの自動更新はホスト側で行い、リリースだけを対象にする | 採用 |
+| [0019](0019-notify-new-release-only.md) | sbomops の新しいリリースは知らせるだけにし、自動では更新しない | 採用 |

@@ -20,6 +20,13 @@
     {"args": ["0.1.0", "Go", "", "2026-12-20T19:30:05+09:00"], "want": "sbomops: 0.1.0 (Go 版) / ビルド 2026-12-20 10:30 UTC"},
     {"args": ["0.1.0", "Go", "", "2026-12-20T10:30:05Z"], "want": "sbomops: 0.1.0 (Go 版) / ビルド 2026-12-20 10:30 UTC"}
   ],
+  "self_latest": [
+    {"args": ["0.1.0", "0.2.0", "", true], "want": ["WARNING", " / 最新 0.2.0 (更新あり)"]},
+    {"args": ["0.1.0", "0.1.0", "", true], "want": ["INFO", " / 最新 0.1.0"]},
+    {"args": ["0.10.0", "0.9.0", "", true], "want": ["INFO", " / 最新 0.9.0"]},
+    {"args": ["0.1.0", null, "取得できない", true], "want": ["INFO", " / 最新 ? (取得できない)"]},
+    {"args": ["0.1.0", null, "", false], "want": ["INFO", " / 最新 - (tools.check_latest: false)"]}
+  ],
   "db_line": [
     {"json": {"Version": "0.77.0", "VulnerabilityDB": {"Version": 2, "NextUpdate": "2026-12-16T13:08:55.247744832Z",
       "UpdatedAt": "2026-12-15T13:08:55.247745082Z", "DownloadedAt": "2026-12-15T18:00:19.259821037Z"}},
