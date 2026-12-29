@@ -156,7 +156,7 @@ func versionOutdated(cur, new string) bool {
 func versionLine(name, cur, curErr, new, newErr string, checkLatest bool, built string) (string, string) {
 	s := fmt.Sprintf("%s: 現行 %s", name, orQ(cur))
 	if cur != "" && built != "" {
-		s += " (ビルド " + trivyTS(built) + ")"
+		s += " (ビルド " + fmtTS(built) + ")"
 	}
 	if cur == "" {
 		s += " (" + curErr + ")"
@@ -181,22 +181,6 @@ func orQ(s string) string {
 	return s
 }
 
-// trivyTS は trivy の時刻やビルド日時 (2026-12-15T13:08:55.247745082Z) を分までにする。
-func trivyTS(v any) string {
-	s, _ := v.(string)
-	if s == "" {
-		return "?"
-	}
-	if len(s) >= 16 && s[10] == 'T' {
-		out := s[:10] + " " + s[11:16]
-		if strings.HasSuffix(s, "Z") {
-			out += " UTC"
-		}
-		return out
-	}
-	return s
-}
-
 // dbLine は trivy の脆弱性 DB の版 (スキーマ)・作成日時・取得日時。j は `trivy version` の JSON (nil は実行できない)。
 func dbLine(j map[string]any) string {
 	if j == nil {
@@ -210,7 +194,7 @@ func dbLine(j map[string]any) string {
 	if x, ok := db["Version"]; ok && x != nil && x != "" {
 		v = fmt.Sprint(x)
 	}
-	return fmt.Sprintf("trivy DB: v%s / 作成 %s / 取得 %s", v, trivyTS(db["UpdatedAt"]), trivyTS(db["DownloadedAt"]))
+	return fmt.Sprintf("trivy DB: v%s / 作成 %s / 取得 %s", v, fmtTS(db["UpdatedAt"]), fmtTS(db["DownloadedAt"]))
 }
 
 // selfLine は sbomops 自身の版。コミットとビルド日時は、ビルド時に埋め込まれたものだけ出す。
@@ -220,7 +204,7 @@ func selfLine(version, impl, commit, built string) string {
 		s += " / コミット " + truncRunes(commit, 7)
 	}
 	if built != "" {
-		s += " / ビルド " + trivyTS(built)
+		s += " / ビルド " + fmtTS(built)
 	}
 	return s
 }

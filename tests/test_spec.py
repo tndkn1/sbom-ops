@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from sbomops import __version__, cli, config, match, notify, pipeline, policy, store, targets, versions  # noqa: E402
 from sbomops.notify.slack import SlackNotifier  # noqa: E402
 from sbomops.store import Store  # noqa: E402
-from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name, strip_urls, unique_names  # noqa: E402
+from sbomops.util import fmt_duration, fmt_ts, iso, parse_duration, parse_iso, parse_size, safe_name, set_timezone, strip_urls, unique_names  # noqa: E402
 from tests import fake_tools  # noqa: E402
 from tests.spec_support import SPEC, load, merge, render_slack  # noqa: E402
 
@@ -61,6 +61,13 @@ class UtilSpecTest(unittest.TestCase):
         self._table("unique_names", unique_names)
         for s, want in self.c["parse_iso"]:
             self.assertAlmostEqual(parse_iso(s).timestamp(), want, places=5)
+
+    def test_fmt_ts(self):
+        self.addCleanup(set_timezone, config.DEFAULTS["timezone"])
+        for tz, s, want in self.c["fmt_ts"]:
+            with self.subTest(tz=tz, s=s):
+                set_timezone(tz)
+                self.assertEqual(fmt_ts(s), want)
 
     def test_fnmatch_and_excludes(self):
         import fnmatch
@@ -182,7 +189,15 @@ class PolicySpecTest(unittest.TestCase):
 
 
 class ConfigSpecTest(unittest.TestCase):
+    def test_timezone_applied(self):
+        """設定のタイムゾーンが環境変数 TZ より優先され、通知の時刻に効く"""
+        self.addCleanup(set_timezone, config.DEFAULTS["timezone"])
+        with mock.patch.dict(os.environ, {"TZ": "UTC"}):
+            config.load(None)
+            self.assertEqual(time.strftime("%H:%M", time.localtime(0)), "09:00")
+
     def test_cases(self):
+        self.addCleanup(set_timezone, config.DEFAULTS["timezone"])
         for x in load("cases/config.json")["cases"]:
             suffix = ".yaml" if "yaml" in x else ".json"
             with self.subTest(x=x.get("yaml", x.get("config"))), \

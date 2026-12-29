@@ -5,7 +5,7 @@ import copy
 import json
 import os
 
-from .util import parse_duration, parse_size
+from .util import parse_duration, parse_size, set_timezone
 
 SEARCH_PATHS = ["/etc/sbomops/config.yaml", "/etc/sbomops/config.yml", "/etc/sbomops/config.json"]
 
@@ -20,6 +20,7 @@ SYSTEM_EXCLUDES = [
 
 DEFAULTS = {
     "host_label": None,                 # 通知に出すホスト名 (既定: hostname)
+    "timezone": "Asia/Tokyo",           # 通知・ログ・コマンドの表示に使うタイムゾーン (IANA の名前)
     "host_root": "/",                   # 調べるホストのルート (コンテナでは /host。環境変数 SBOMOPS_HOST_ROOT が優先)
     "data_dir": "/var/lib/sbomops",
     "secrets_file": "/etc/sbomops/secrets.env",
@@ -177,6 +178,10 @@ def validate(cfg: dict) -> None:
         errs.append(f"host_root {cfg['host_root']} がない (コンテナなら -v /:{cfg['host_root']}:ro でマウント)")
     host.set_root(cfg["host_root"])
     cfg["host_label"] = cfg.get("host_label") or host.hostname()
+    try:
+        set_timezone(cfg["timezone"])
+    except ValueError as e:
+        errs.append(str(e))
     pol = cfg["notify"]["policy"]
     if str(pol["min_severity"]).upper() not in SEVERITIES:
         errs.append(f"notify.policy.min_severity は {SEVERITIES} のいずれか")

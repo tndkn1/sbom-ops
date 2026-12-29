@@ -484,6 +484,7 @@ func TestSpecConfig(t *testing.T) {
 		} `json:"cases"`
 	}
 	loadSpec(t, "cases/config.json", &c)
+	restoreTimezone(t)
 	for i, x := range c.Cases {
 		p := filepath.Join(t.TempDir(), "c.json")
 		b, _ := json.Marshal(x.Config)
@@ -646,9 +647,6 @@ func (c *slackCase) report(t *testing.T) *Report {
 }
 
 func TestSpecSlack(t *testing.T) {
-	old := time.Local
-	time.Local = time.UTC
-	defer func() { time.Local = old }()
 	files, _ := filepath.Glob(filepath.Join(specDir, "cases", "slack", "*.json"))
 	if len(files) == 0 {
 		t.Fatal("spec/cases/slack がない")

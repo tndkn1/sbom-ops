@@ -17,7 +17,7 @@ import sys
 TIME = re.compile(r"\d\d:\d\d:\d\d〜\d\d:\d\d:\d\d \(\d+(\.\d)?[smhd]\)")
 # JSON の文字列のまま置き換えるので、改行 (\\n) と閉じの引用符の手前まで
 SELF = re.compile(r'sbomops: \d[^\\"]*')
-DBGOT = re.compile(r"(trivy DB: [^\\\"]* / 取得 )\d{4}-\d\d-\d\d \d\d:\d\d UTC")
+DBGOT = re.compile(r"(trivy DB: [^\\\"]* / 取得 )\d{4}-\d\d-\d\d \d\d:\d\d [^\\\"]+")
 COLS = ("key,unit,vuln_id,pkg,pkg_type,version,fixed,vstatus,severity,title,url,location,purl,kev,epss,"
         "class,eligible,state,first_seen,last_seen,resolved_at,last_notified")
 

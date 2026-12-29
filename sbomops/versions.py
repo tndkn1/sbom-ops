@@ -10,7 +10,7 @@ import urllib.request
 
 from . import __version__
 from .scan import find_tool
-from .util import log, strip_urls
+from .util import fmt_ts, log, strip_urls
 
 UA = "sbomops/1.0"
 # (名前, GitHub のリポジトリ, その JSON で版が入っているキー)
@@ -95,7 +95,7 @@ def line(name: str, cur: str | None, cur_err: str, new: str | None, new_err: str
     """(ログの水準 INFO|WARNING, 表示する文)。built はビルド日時 (版の JSON にあるものだけ。trivy は出さない)"""
     s = f"{name}: 現行 {cur or '?'}"
     if cur and built:
-        s += f" (ビルド {_ts(built)})"
+        s += f" (ビルド {fmt_ts(built)})"
     if not cur:
         s += f" ({cur_err})"
     if not check_latest:
@@ -108,15 +108,6 @@ def line(name: str, cur: str | None, cur_err: str, new: str | None, new_err: str
     return "INFO", s
 
 
-def _ts(s) -> str:
-    """trivy の時刻 (2026-12-15T13:08:55.247745082Z) を分までにする"""
-    if not s or not isinstance(s, str):
-        return "?"
-    if len(s) >= 16 and s[10] == "T":
-        return s[:10] + " " + s[11:16] + (" UTC" if s.endswith("Z") else "")
-    return s
-
-
 def db_line(j: dict | None) -> str:
     """trivy の脆弱性 DB の版 (スキーマ)・作成日時・取得日時。j は `trivy version` の JSON (None は実行できない)"""
     if j is None:
@@ -125,8 +116,8 @@ def db_line(j: dict | None) -> str:
     if not isinstance(db, dict) or not db:
         return "trivy DB: なし (run で取得する)"
     v = db.get("Version")
-    return (f"trivy DB: v{v if v not in (None, '') else '?'} / 作成 {_ts(db.get('UpdatedAt'))}"
-            f" / 取得 {_ts(db.get('DownloadedAt'))}")
+    return (f"trivy DB: v{v if v not in (None, '') else '?'} / 作成 {fmt_ts(db.get('UpdatedAt'))}"
+            f" / 取得 {fmt_ts(db.get('DownloadedAt'))}")
 
 
 def self_line(version: str, impl: str, commit: str = "", built: str = "") -> str:
@@ -135,7 +126,7 @@ def self_line(version: str, impl: str, commit: str = "", built: str = "") -> str
     if commit:
         s += f" / コミット {commit[:7]}"
     if built:
-        s += f" / ビルド {_ts(built)}"
+        s += f" / ビルド {fmt_ts(built)}"
     return s
 
 

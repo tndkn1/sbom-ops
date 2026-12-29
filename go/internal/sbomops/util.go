@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata" // tzdata がないホストでもタイムゾーン名を読めるようにする
 )
 
 // ---------------------------------------------------------------- ログ
@@ -201,6 +202,31 @@ func pyRepr(v any) string {
 // ---------------------------------------------------------------- 時刻
 
 const isoLayout = "2006-01-02T15:04:05-07:00"
+
+// setTimezone はこのプロセスの時刻と日付の表示を name (IANA のタイムゾーン名) にする。状態 DB の時刻は UTC のまま。
+func setTimezone(v any) error {
+	name, _ := v.(string)
+	loc, err := time.LoadLocation(name)
+	// LoadLocation は空文字を UTC、"Local" を実行環境の設定として扱う。Python 版と同じく誤りにする
+	if err != nil || name == "" || name == "Local" {
+		return fmt.Errorf("timezone を読めない: %s (例: Asia/Tokyo, UTC。正しい名前なら tzdata を入れる)", pyRepr(v))
+	}
+	time.Local = loc
+	return nil
+}
+
+// fmtTS は時刻 (2026-12-15T13:08:55.247745082Z) を設定のタイムゾーンの分までにする。読めなければそのまま返す。
+func fmtTS(v any) string {
+	s, _ := v.(string)
+	if s == "" {
+		return "?"
+	}
+	t, ok := ParseISO(s)
+	if !ok {
+		return s
+	}
+	return t.In(time.Local).Format("2006-01-02 15:04 MST")
+}
 
 // Now は秒未満を切り捨てた UTC の現在時刻。
 func Now() time.Time { return time.Now().UTC().Truncate(time.Second) }

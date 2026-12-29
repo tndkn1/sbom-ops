@@ -9,7 +9,7 @@ import sys
 import time
 
 from . import config, pipeline, policy, targets
-from .util import fmt_duration, load_env_file, log, setup_logging
+from .util import fmt_duration, fmt_ts, load_env_file, log, setup_logging
 
 USAGE = """\
 sbomops run          期限の来た対象の SBOM を作り、全 SBOM を照合して通知する (日次の本体)
@@ -64,8 +64,8 @@ def cmd_status(a, cfg) -> int:
     runs = st.query("SELECT * FROM runs ORDER BY id DESC LIMIT 5")
     print("\n直近の run:")
     for r in runs:
-        print(f"  {r['started']}  {r['result']:13} {r['summary'] or ''}")
-    print(f"\ntrivy DB: {st.get_meta('trivy_db_updated_at')}  OS: {st.get_meta('os_fingerprint')}")
+        print(f"  {fmt_ts(r['started'])}  {r['result']:13} {r['summary'] or ''}")
+    print(f"\ntrivy DB: {fmt_ts(st.get_meta('trivy_db_updated_at'))}  OS: {st.get_meta('os_fingerprint')}")
     st.close()
     return 0
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 import copy
 import json
 import os
-import time
 
 SPEC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "spec")
 
@@ -54,8 +53,6 @@ def report_from_json(c: dict):
 def render_slack(c: dict) -> dict:
     from sbomops import config
     from sbomops.notify.slack import SlackNotifier
-    os.environ["TZ"] = "UTC"
-    time.tzset()
     sc = merge(config.DEFAULTS["notify"]["slack"], c.get("slack"))
     pol = merge(config.DEFAULTS["notify"]["policy"], c.get("policy"))
     return SlackNotifier(sc, pol).render(report_from_json(c))

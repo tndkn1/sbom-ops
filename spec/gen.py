@@ -15,7 +15,6 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-os.environ["TZ"] = "UTC"
 
 from sbomops import match  # noqa: E402
 from tests.spec_support import report_from_json, render_slack  # noqa: E402

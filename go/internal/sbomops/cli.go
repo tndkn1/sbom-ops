@@ -211,11 +211,11 @@ func cmdStatus(cfg *Config, w io.Writer) (int, error) {
 	runs, _ := st.RecentRuns(5)
 	fmt.Fprintln(w, "\n直近の run:")
 	for _, r := range runs {
-		fmt.Fprintf(w, "  %s  %-13s %s\n", r.Started, r.Result, r.Summary)
+		fmt.Fprintf(w, "  %s  %-13s %s\n", fmtTS(r.Started), r.Result, r.Summary)
 	}
 	db := st.GetMetaString("trivy_db_updated_at")
 	osfp := st.GetMetaString("os_fingerprint")
-	fmt.Fprintf(w, "\ntrivy DB: %s  OS: %s\n", noneIfEmpty(db), noneIfEmpty(osfp))
+	fmt.Fprintf(w, "\ntrivy DB: %s  OS: %s\n", fmtTS(db), noneIfEmpty(osfp))
 	return 0, nil
 }
 

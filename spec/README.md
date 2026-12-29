@@ -7,7 +7,7 @@ sbomops には Python 版 (`sbomops/`) と Go 版 (`go/`) の 2 つの実装が�
 |---|---|---|---|
 | `defaults.json` | 設定の既定値・target の既定値・重大度の順 | `config.DEFAULTS` と一致 | `go/internal/sbomops/defaults.json` (写し) と一致し、実行時に埋め込んで使う |
 | `schema.sql` | 状態 DB のスキーマ (両方で同じ DB を読み書きできる) | `store.SCHEMA` と一致 | `go/internal/sbomops/schema.sql` (写し) と一致 |
-| `cases/util.json` | 期間・サイズの解析、表示、glob、除外パス | | |
+| `cases/util.json` | 期間・サイズの解析、表示、時刻のタイムゾーンの変換、glob、除外パス | | |
 | `cases/policy.json` | 通知条件・再通知・並び順・ノイズ/受容の分類 | | |
 | `cases/config.json` | 設定の検証 (YAML 1.1 の真偽値を含む) | | |
 | `cases/versions.json` | sbomops 自身の版の表示、syft / trivy の版の比較、表示する文、trivy の脆弱性 DB の表示、失敗したときの文言と URL の伏せ方 (`run` のログ・`versions`) | | |
@@ -42,4 +42,5 @@ CI では次を確かめるので、片方だけ直すと落ちる。
   文字の集合も Python に合わせる (否定は `[!...]` だけで、`^` と `\` は文字そのもの。閉じていない `[` も文字として扱う)
 - YAML は引用符なしの `yes` / `no` / `on` / `off` を真偽値として読む (PyYAML = YAML 1.1 と同じ)。
   真偽値の設定は Python の真偽判定で読む (`enabled: "no"` は真)
-- 時刻は `2026-01-01T00:00:00+00:00` の形 (`datetime.isoformat()`) で状態 DB に書く
+- 時刻は `2026-01-01T00:00:00+00:00` の形 (`datetime.isoformat()`) で状態 DB に書く (常に UTC)。
+  表示は設定の `timezone` に直す。テストは既定の `Asia/Tokyo` で動く

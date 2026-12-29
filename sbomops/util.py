@@ -7,6 +7,8 @@ import logging
 import os
 import re
 import tempfile
+import time
+import zoneinfo
 
 log = logging.getLogger("sbomops")
 
@@ -52,6 +54,30 @@ def fmt_duration(sec: float) -> str:
     if sec < 2 * 86400:
         return f"{sec / 3600:.1f}h"
     return f"{sec / 86400:.1f}d"
+
+
+def set_timezone(name) -> None:
+    """このプロセスの時刻と日付の表示を name (IANA のタイムゾーン名) にする。状態 DB の時刻は UTC のまま"""
+    try:
+        if not isinstance(name, str):
+            raise ValueError
+        zoneinfo.ZoneInfo(name)      # tzset は知らない名前を黙って UTC として扱うので、先に確かめる
+    except (ValueError, KeyError, OSError):
+        raise ValueError(f"timezone を読めない: {name!r} (例: Asia/Tokyo, UTC。正しい名前なら tzdata を入れる)") from None
+    os.environ["TZ"] = name
+    time.tzset()
+
+
+def fmt_ts(s) -> str:
+    """時刻 (2026-12-15T13:08:55.247745082Z) を設定のタイムゾーンの分までにする。読めなければそのまま返す"""
+    if not s or not isinstance(s, str):
+        return "?"
+    try:
+        # 小数秒は桁数によって Python 3.9 が読めない。分までしか出さないので捨てる
+        t = parse_iso(re.sub(r"\.\d+", "", s)).astimezone()
+    except (ValueError, OverflowError):
+        return s
+    return t.replace(tzinfo=None).isoformat(" ", "minutes") + " " + t.tzname()
 
 
 def now() -> dt.datetime:
