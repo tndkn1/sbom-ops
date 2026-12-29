@@ -1,7 +1,7 @@
 # コンテナ用の既定の設定。自分の設定を使うときは -v ./config.yaml:/etc/sbomops/config.yaml:ro で差し替える
 # (書き方は config/sbomops.example.yaml。パスはホスト上のパスで書く。/host は付けない)。
 # host_root は環境変数 SBOMOPS_HOST_ROOT=/host で決まる。
-# timezone: Asia/Tokyo                   # 通知などの時刻の表示。毎日の実行時刻は環境変数 TZ で決まる
+# timezone: Asia/Tokyo                   # 時刻の表示で UTC と並べるタイムゾーン。毎日の実行時刻は環境変数 TZ で決まる
 data_dir: /var/lib/sbomops
 secrets_file: /etc/sbomops/secrets.env   # 無ければ環境変数 SLACK_WEBHOOK_URL を使う
 

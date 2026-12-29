@@ -64,7 +64,7 @@ CRITICAL だけを通知する。変えるときは自分の設定をマウン�
 | 環境変数 | 既定 | 内容 |
 |---|---|---|
 | `SLACK_WEBHOOK_URL` | | Slack の Incoming Webhook (`secrets_file` の代わり) |
-| `TZ` | UTC | `SBOMOPS_RUN_AT` のタイムゾーン。通知とログの時刻は設定の `timezone` (既定 `Asia/Tokyo`) で決まる |
+| `TZ` | UTC | `SBOMOPS_RUN_AT` のタイムゾーン。通知には UTC と設定の `timezone` (既定 `Asia/Tokyo`) の時刻を並べて出す |
 | `SBOMOPS_RUN_AT` | `03:00` | 毎日の実行時刻 |
 | `SBOMOPS_RUN_ON_START` | `0` | `1` なら起動直後にも 1 回実行する |
 | `SBOMOPS_HOST_ROOT` | `/host` | ホストの / をマウントした場所 |

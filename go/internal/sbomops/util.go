@@ -215,7 +215,15 @@ func setTimezone(v any) error {
 	return nil
 }
 
-// fmtTS は時刻 (2026-12-15T13:08:55.247745082Z) を設定のタイムゾーンの分までにする。読めなければそのまま返す。
+// withUTC は UTC と設定のタイムゾーンの表示を並べる。設定が UTC なら 1 つだけ。
+func withUTC(utc, local, tzname string) string {
+	if tzname == "UTC" {
+		return utc + " UTC"
+	}
+	return fmt.Sprintf("%s UTC (%s %s)", utc, local, tzname)
+}
+
+// fmtTS は時刻 (2026-12-15T13:08:55.247745082Z) を UTC と設定のタイムゾーンの分までにする。読めなければそのまま返す。
 func fmtTS(v any) string {
 	s, _ := v.(string)
 	if s == "" {
@@ -225,7 +233,16 @@ func fmtTS(v any) string {
 	if !ok {
 		return s
 	}
-	return t.In(time.Local).Format("2006-01-02 15:04 MST")
+	const layout = "2006-01-02 15:04"
+	loc := t.In(time.Local)
+	return withUTC(t.UTC().Format(layout), loc.Format(layout), loc.Format("MST"))
+}
+
+// fmtSpan は開始〜終了の時刻 (エポック秒) を UTC と設定のタイムゾーンで出す。
+func fmtSpan(start, end float64) string {
+	const layout = "15:04:05"
+	s, e := time.Unix(int64(start), 0), time.Unix(int64(end), 0)
+	return withUTC(s.UTC().Format(layout)+"〜"+e.UTC().Format(layout), s.Format(layout)+"〜"+e.Format(layout), s.Format("MST"))
 }
 
 // Now は秒未満を切り捨てた UTC の現在時刻。

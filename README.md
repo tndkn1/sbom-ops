@@ -106,7 +106,7 @@ syft / trivy はパッケージなので、OS のパッケージと一緒に更�
 - trivy: リポジトリを登録してあれば `apt upgrade` / `dnf upgrade` で更新される
 - syft: リポジトリがないので、新しい版の .deb / .rpm を上と同じ手順で入れ直す (古い版は置き換わる)
 - 現行の版と最新の版 (GitHub Releases) は毎回の `run` の開始時にログに出る (`tools: trivy: 現行 0.76.2 / 最新 0.77.0 (更新あり)`)。
-  trivy の脆弱性 DB の版 (スキーマ)・作成日時・取得日時も出す (`tools: trivy DB: v2 / 作成 2026-12-15 22:08 JST / 取得 2026-12-16 03:00 JST`)。
+  trivy の脆弱性 DB の版 (スキーマ)・作成日時・取得日時も出す (`tools: trivy DB: v2 / 作成 2026-12-15 13:08 UTC (2026-12-15 22:08 JST) / 取得 2026-12-15 18:00 UTC (2026-12-16 03:00 JST)`)。
   `sbomops versions` でも表示できる。コンテナは起動時にも出す。GitHub に問い合わせたくなければ `tools.check_latest: false`
 - 脆弱性 DB は毎回の実行で trivy が自動で更新するので、DB のためにバイナリを入れ直す必要はない
 - 以前の install.sh が `/opt/sbomops/bin/` に置いた syft / trivy は、`./install.sh` を再実行すると削除される
@@ -134,7 +134,8 @@ sbomops test-notify [--dry-run]
 
 `sbomops -v ...` で詳細ログ。設定ファイルは `-c`、`$SBOMOPS_CONFIG`、`/etc/sbomops/config.yaml` の順に探す。
 
-通知・ログ・コマンドの時刻と日付は日本時間で出す。変えるときは設定の `timezone` に IANA の名前を書く (`UTC`、`America/New_York` など)。
+通知とコマンドの時刻は UTC と日本時間を並べて出す (`2026-12-15 13:08 UTC (2026-12-15 22:08 JST)`)。
+日付だけの表示とログの行頭の時刻は日本時間。日本時間以外にするときは設定の `timezone` に IANA の名前を書く (`UTC`、`America/New_York` など。`UTC` なら 1 つだけ出す)。
 環境変数 `TZ` より優先する。状態 DB の時刻は設定によらず UTC で、`run` の実行時刻は systemd の timer (コンテナは環境変数 `TZ`) が決める。
 
 ## 日次の流れ

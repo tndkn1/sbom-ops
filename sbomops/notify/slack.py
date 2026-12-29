@@ -4,10 +4,9 @@ from __future__ import annotations
 import json
 import os
 import re
-import time
 import urllib.request
 
-from ..util import fmt_duration, hide_url
+from ..util import fmt_duration, fmt_span, hide_url
 from .base import Notifier, Report
 
 SEV_ICON = {"CRITICAL": ":red_circle:", "HIGH": ":large_orange_circle:", "MEDIUM": ":large_yellow_circle:",
@@ -82,15 +81,11 @@ def _group_line(group: list, assess: dict) -> str:
     return s + "  " + " ".join(tags) + _where(r) + _ai(best)
 
 
-def _hms(ts: float) -> str:
-    return time.strftime("%H:%M:%S", time.localtime(ts))
-
-
 def _step(name: str, t: dict | None, skip: str | None = None) -> str:
     if not t:
         return f"{name} {_esc(skip or 'なし')}"
     mark = "" if t["ok"] else ":x: "
-    return f"{mark}{name} {_hms(t['start'])}〜{_hms(t['end'])} ({fmt_duration(t['sec'])})"
+    return f"{mark}{name} {fmt_span(t['start'], t['end'])} ({fmt_duration(t['sec'])})"
 
 
 def _timing_line(t: dict) -> str:
@@ -104,7 +99,7 @@ def _timing_lines(timings: list[dict]) -> list[str]:
     s = "*調査時間* "
     if steps:
         start, end = min(x["start"] for x in steps), max(x["end"] for x in steps)
-        s += f"{_hms(start)}〜{_hms(end)} ({fmt_duration(end - start)})"
+        s += f"{fmt_span(start, end)} ({fmt_duration(end - start)})"
     else:
         s += "実行なし"
     syft, trivy = (sum(1 for t in timings if t[k]) for k in ("syft", "trivy"))

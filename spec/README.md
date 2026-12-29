@@ -43,4 +43,4 @@ CI では次を確かめるので、片方だけ直すと落ちる。
 - YAML は引用符なしの `yes` / `no` / `on` / `off` を真偽値として読む (PyYAML = YAML 1.1 と同じ)。
   真偽値の設定は Python の真偽判定で読む (`enabled: "no"` は真)
 - 時刻は `2026-01-01T00:00:00+00:00` の形 (`datetime.isoformat()`) で状態 DB に書く (常に UTC)。
-  表示は設定の `timezone` に直す。テストは既定の `Asia/Tokyo` で動く
+  表示は UTC と設定の `timezone` を並べる。テストは既定の `Asia/Tokyo` で動く

@@ -20,7 +20,7 @@ SYSTEM_EXCLUDES = [
 
 DEFAULTS = {
     "host_label": None,                 # 通知に出すホスト名 (既定: hostname)
-    "timezone": "Asia/Tokyo",           # 通知・ログ・コマンドの表示に使うタイムゾーン (IANA の名前)
+    "timezone": "Asia/Tokyo",           # 時刻の表示で UTC と並べるタイムゾーン。日付とログの行頭にも使う (IANA の名前)
     "host_root": "/",                   # 調べるホストのルート (コンテナでは /host。環境変数 SBOMOPS_HOST_ROOT が優先)
     "data_dir": "/var/lib/sbomops",
     "secrets_file": "/etc/sbomops/secrets.env",

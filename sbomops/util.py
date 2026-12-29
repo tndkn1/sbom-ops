@@ -68,16 +68,28 @@ def set_timezone(name) -> None:
     time.tzset()
 
 
+def with_utc(utc: str, local: str, tzname: str) -> str:
+    """UTC と設定のタイムゾーンの表示を並べる。設定が UTC なら 1 つだけ"""
+    return f"{utc} UTC" + ("" if tzname == "UTC" else f" ({local} {tzname})")
+
+
 def fmt_ts(s) -> str:
-    """時刻 (2026-12-15T13:08:55.247745082Z) を設定のタイムゾーンの分までにする。読めなければそのまま返す"""
+    """時刻 (2026-12-15T13:08:55.247745082Z) を UTC と設定のタイムゾーンの分までにする。読めなければそのまま返す"""
     if not s or not isinstance(s, str):
         return "?"
     try:
         # 小数秒は桁数によって Python 3.9 が読めない。分までしか出さないので捨てる
-        t = parse_iso(re.sub(r"\.\d+", "", s)).astimezone()
+        t = parse_iso(re.sub(r"\.\d+", "", s)).astimezone(dt.timezone.utc)
+        loc = t.astimezone()
     except (ValueError, OverflowError):
         return s
-    return t.replace(tzinfo=None).isoformat(" ", "minutes") + " " + t.tzname()
+    return with_utc(*(x.replace(tzinfo=None).isoformat(" ", "minutes") for x in (t, loc)), loc.tzname())
+
+
+def fmt_span(start: float, end: float) -> str:
+    """開始〜終了の時刻 (エポック秒) を UTC と設定のタイムゾーンで出す"""
+    utc, local = ("〜".join(time.strftime("%H:%M:%S", f(t)) for t in (start, end)) for f in (time.gmtime, time.localtime))
+    return with_utc(utc, local, time.localtime(start).tm_zone)
 
 
 def now() -> dt.datetime:

@@ -306,11 +306,6 @@ func ordOf(sev string) int {
 	return 9
 }
 
-func hms(ts float64) string {
-	sec := int64(ts)
-	return time.Unix(sec, 0).Format("15:04:05")
-}
-
 func stepText(name string, t *Step, skip string) string {
 	if t == nil {
 		if skip == "" {
@@ -322,7 +317,7 @@ func stepText(name string, t *Step, skip string) string {
 	if !t.OK {
 		mark = ":x: "
 	}
-	return fmt.Sprintf("%s%s %s〜%s (%s)", mark, name, hms(t.Start), hms(t.End), FmtDuration(t.Sec))
+	return fmt.Sprintf("%s%s %s (%s)", mark, name, fmtSpan(t.Start, t.End), FmtDuration(t.Sec))
 }
 
 func timingLine(t *Timing) string {
@@ -365,7 +360,7 @@ func timingLines(timings []*Timing) []string {
 	}
 	span := "実行なし"
 	if ran {
-		span = fmt.Sprintf("%s〜%s (%s)", hms(start), hms(end), FmtDuration(end-start))
+		span = fmt.Sprintf("%s (%s)", fmtSpan(start, end), FmtDuration(end-start))
 	}
 	out := []string{fmt.Sprintf("*調査時間* %s / %d 対象 (syft %d / trivy %d)", span, len(timings), syft, trivy)}
 	for _, t := range failed[:min(len(failed), maxFailed)] {

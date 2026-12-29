@@ -215,8 +215,8 @@ class SlackTest(unittest.TestCase):
         text = "\n".join(b["text"]["text"] for b in n.render(rp)["blocks"] if b["type"] == "section")
         self.assertIn("*調査対象外*", text)
         self.assertIn("`off` 無効 (enabled: false)", text)
-        self.assertRegex(text, r"\*調査時間\* \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d \(83s\) / 2 対象 \(syft 1 / trivy 1\)")
-        self.assertRegex(text, r"`os`  syft \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d \(75s\) / :x: trivy .*\(3s\)")
+        self.assertRegex(text, r"\*調査時間\* \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d UTC \(\d\d:\d\d:\d\d〜\d\d:\d\d:\d\d JST\) \(83s\) / 2 対象 \(syft 1 / trivy 1\)")
+        self.assertRegex(text, r"`os`  syft \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d UTC \(.*JST\) \(75s\) / :x: trivy .*\(3s\)")
         self.assertNotIn("`opt`", text)   # 失敗していない対象は個別に出さない
 
     def test_timings_do_not_grow_with_targets(self):
