@@ -90,6 +90,8 @@ class VersionsSpecTest(unittest.TestCase):
             self.assertEqual(list(versions.line(*x["args"])), x["want"])
         for x in self.c["db_line"]:
             self.assertEqual(versions.db_line(x["json"]), x["want"])
+            if "slack" in x:
+                self.assertEqual(slack._jst(versions.db_line(x["json"])), x["slack"])
         for x in self.c["self_line"]:
             self.assertEqual(versions.self_line(*x["args"]), x["want"])
         self.assertEqual(__version__, self.c["version"])

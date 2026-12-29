@@ -66,7 +66,7 @@ def today() -> dt.date:
 
 def fmt_utc(t: dt.datetime) -> str:
     """表示用の UTC の日時 (分まで)。Slack はこの形を見つけて日本時間を足す"""
-    return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    return t.astimezone(dt.timezone.utc).replace(tzinfo=None).isoformat(" ", "minutes") + " UTC"
 
 
 def iso(t: dt.datetime | None) -> str | None:

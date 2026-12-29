@@ -234,8 +234,9 @@ func TestSpecVersions(t *testing.T) {
 			Want []string `json:"want"`
 		} `json:"line"`
 		DBLine []struct {
-			JSON map[string]any `json:"json"`
-			Want string         `json:"want"`
+			JSON  map[string]any `json:"json"`
+			Want  string         `json:"want"`
+			Slack string         `json:"slack"`
 		} `json:"db_line"`
 		Version  string `json:"version"`
 		SelfLine []struct {
@@ -248,6 +249,9 @@ func TestSpecVersions(t *testing.T) {
 	for _, x := range c.DBLine {
 		if got := dbLine(x.JSON); got != x.Want {
 			t.Errorf("dbLine(%v) = %q; want %q", x.JSON, got, x.Want)
+		}
+		if got := addJST(dbLine(x.JSON)); x.Slack != "" && got != x.Slack {
+			t.Errorf("Slack: dbLine(%v) = %q; want %q", x.JSON, got, x.Slack)
 		}
 	}
 	for _, x := range c.Outdated {
