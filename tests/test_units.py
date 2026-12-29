@@ -259,5 +259,19 @@ class SlackTest(unittest.TestCase):
                 self.assertNotIn("DUMMYTOKEN", text)
 
 
+class PruneSbomTest(unittest.TestCase):
+    def test_keeps_newest_after_timezone_change(self):
+        """タイムゾーンを変えてファイル名の時刻が戻っても、作ったばかりの SBOM を消さない"""
+        from sbomops.scan import _prune
+        with tempfile.TemporaryDirectory() as d:
+            for name, mtime in (("20260102T030000.cdx.json", 1000), ("20260101T140000.cdx.json", 2000)):
+                p = os.path.join(d, name)
+                with open(p, "w"):
+                    pass
+                os.utime(p, (mtime, mtime))
+            _prune(d, 1)
+            self.assertEqual(os.listdir(d), ["20260101T140000.cdx.json"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -229,7 +229,22 @@ func ScanUnit(cfg *Config, u Unit, dataDir string) (string, Result, error) {
 
 func pruneSBOM(d string, keep int) {
 	files, _ := filepath.Glob(filepath.Join(d, "*.cdx.json"))
-	sort.Strings(files)
+	// ファイル名の時刻は timezone の変更で前後するので、更新時刻の順に見る
+	mtime := map[string]time.Time{}
+	for _, f := range files {
+		fi, err := os.Stat(f)
+		if err != nil {
+			return
+		}
+		mtime[f] = fi.ModTime()
+	}
+	sort.Slice(files, func(i, j int) bool {
+		a, b := files[i], files[j]
+		if !mtime[a].Equal(mtime[b]) {
+			return mtime[a].Before(mtime[b])
+		}
+		return a < b
+	})
 	if keep < 1 {
 		keep = 1
 	}

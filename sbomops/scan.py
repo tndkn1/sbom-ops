@@ -110,6 +110,7 @@ def scan_unit(cfg: dict, u: Unit, data_dir: str) -> tuple[str, runner.Result]:
 
 
 def _prune(d: str, keep: int) -> None:
-    files = sorted(glob.glob(os.path.join(d, "*.cdx.json")))
+    # ファイル名の時刻は timezone の変更で前後するので、更新時刻の順に見る
+    files = sorted(glob.glob(os.path.join(d, "*.cdx.json")), key=lambda f: (os.path.getmtime(f), f))
     for f in files[:-max(keep, 1)]:
         os.unlink(f)
