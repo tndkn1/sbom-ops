@@ -72,6 +72,36 @@ CRITICAL だけを通知する。変えるときは自分の設定をマウン�
 状態 DB・SBOM・trivy DB は `/var/lib/sbomops` (ボリューム) に残る。ネイティブ版の `/var/lib/sbomops` を
 マウントすれば、検出の履歴を引き継いだままコンテナに移れる (その場合はネイティブ版のタイマーを止める)。
 
+## 自動更新 (docker)
+
+ホストの systemd で、起動の 5 分後と毎日 12 時ごろに GitHub の最新のリリースを調べ、動いている版より新しければ
+コンテナを作り直す。`main` に入っただけの変更 (`latest`) では更新しない。設定と判断は [ADR 0019](../docs/adr/0019-host-side-container-update.md)。
+
+1. `~/.config/sbomops/docker-args` に、`docker run` の引数を **1 行に 1 つ**書く。シェルでは解釈しないので、引用符や `~` は使えない。
+   `--name`・`--restart`・イメージ・`/var/lib/sbomops` のマウントは書かない (スクリプトが付ける。ボリュームは `sbomops-data`)
+
+   ```
+   -e
+   TZ=Asia/Tokyo
+   --env-file
+   /home/me/.config/sbomops/secrets.env
+   -v
+   /:/host:ro
+   ```
+
+2. docker を使えるユーザーで `container/updater/install.sh` を実行する。更新があれば、入れたときにすぐ始まる
+
+```sh
+~/.local/lib/sbomops/update.sh --check     # 更新があるか調べるだけ
+~/.local/lib/sbomops/update.sh --retry     # 起動に失敗して見送った版を、もう一度試す
+journalctl --user -u sbomops-update        # 結果
+container/updater/install.sh --uninstall   # やめる
+```
+
+- 作り直す前に、イメージがリリースのコミットから作られたことと、新しい版で設定を読めることを確かめる。日次の処理中なら次の機会に回す
+- 起動を確かめられなければ元のコンテナに戻し、その版は繰り返さない。結果は Slack には出ない
+- 元のコンテナは `sbomops-rollback` として止めて残す (1 つだけ)。止めてあるコンテナは更新しない
+
 ## 稼働中のコンテナのイメージも調べる
 
 `running-images` の対象は、コンテナランタイムのソケットをマウントしたときだけ調べられる

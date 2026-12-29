@@ -52,6 +52,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml >/dev/null
+      - name: タグと sbomops の版が同じか (違うと自動更新が起動の確認で失敗する。ADR 0019)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "$GITHUB_REF_NAME" = "v$(python3 -c 'import sbomops; print(sbomops.__version__)')"
       - name: spec の期待値が最新か
         run: |
           python3 spec/gen.py

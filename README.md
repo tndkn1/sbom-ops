@@ -110,7 +110,8 @@ syft / trivy はパッケージなので、OS のパッケージと一緒に更�
 - 脆弱性 DB は毎回の実行で trivy が自動で更新するので、DB のためにバイナリを入れ直す必要はない
 - 以前の install.sh が `/opt/sbomops/bin/` に置いた syft / trivy は、`./install.sh` を再実行すると削除される
   (残っているとパッケージ版より優先して使われるため)
-- コンテナ版は、イメージに入っている版を使う。`docker pull ghcr.io/tndkn1/sbom-ops:latest` してから作り直す
+- コンテナ版は、イメージに入っている版を使う。`docker pull ghcr.io/tndkn1/sbom-ops:latest` してから作り直す。
+  新しいリリースが出たら自動で作り直すこともできる ([container/](container/README.md) の「自動更新」)
 
 ログ:
 

@@ -1,0 +1,11 @@
+[Unit]
+Description=sbomops container update check (boot and daily)
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* 12:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
