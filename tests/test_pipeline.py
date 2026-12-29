@@ -160,7 +160,7 @@ class PipelineTest(unittest.TestCase):
                          ["CVE-2099-0001", "CVE-2099-0002"])
 
     def test_accepted_until(self):
-        future = (dt.date.today() + dt.timedelta(days=10)).isoformat()
+        future = (dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=10)).isoformat()
         with open(self.user["notify"]["suppress_file"], "w") as f:
             f.write(f"CVE-2099-0001 app example {future} 検証中\n")
         cfg = self.cfg()
@@ -168,7 +168,7 @@ class PipelineTest(unittest.TestCase):
         pipeline.run(cfg)
         self.assertEqual(self.sent, [])
         # 期限切れになると通常の通知に戻る
-        past = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+        past = (dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=1)).isoformat()
         with open(self.user["notify"]["suppress_file"], "w") as f:
             f.write(f"CVE-2099-0001 app example {past} 検証中\n")
         pipeline.run(cfg, force=True)

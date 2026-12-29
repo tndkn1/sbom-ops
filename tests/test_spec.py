@@ -8,6 +8,7 @@ import datetime as dt
 import glob
 import io
 import json
+import logging
 import os
 import re
 import sys
@@ -19,7 +20,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from sbomops import __version__, cli, config, match, notify, pipeline, policy, store, targets, versions  # noqa: E402
+from sbomops import __version__, cli, config, match, notify, pipeline, policy, store, targets, util, versions  # noqa: E402
+from sbomops.notify import slack  # noqa: E402
 from sbomops.notify.slack import SlackNotifier  # noqa: E402
 from sbomops.store import Store  # noqa: E402
 from sbomops.util import fmt_duration, iso, parse_duration, parse_iso, parse_size, safe_name, strip_urls, unique_names  # noqa: E402
@@ -88,6 +90,8 @@ class VersionsSpecTest(unittest.TestCase):
             self.assertEqual(list(versions.line(*x["args"])), x["want"])
         for x in self.c["db_line"]:
             self.assertEqual(versions.db_line(x["json"]), x["want"])
+            if "slack" in x:
+                self.assertEqual(slack._jst(versions.db_line(x["json"])), x["slack"])
         for x in self.c["self_line"]:
             self.assertEqual(versions.self_line(*x["args"]), x["want"])
         self.assertEqual(__version__, self.c["version"])
@@ -222,7 +226,36 @@ class NormalizeSpecTest(unittest.TestCase):
             self.assertEqual(sorted(recs, key=lambda r: r["key"]), c["want"], p)
 
 
+class TimezoneTest(unittest.TestCase):
+    """実行環境のタイムゾーンによらず、内部は UTC、Slack は UTC と日本時間になる"""
+    def setUp(self):
+        self.addCleanup(time.tzset)                # 逆順に動くので、TZ を戻してから tzset する
+        p = mock.patch.dict(os.environ)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_independent_of_host_timezone(self):
+        # UTC+14 と UTC-12。どの時刻に動かしても、少なくとも一方は UTC と日付が違う
+        for tz in ("A-14", "B12"):
+            with self.subTest(tz=tz):
+                os.environ["TZ"] = tz
+                time.tzset()
+                self.assertEqual(util.today(), dt.datetime.now(dt.timezone.utc).date())
+                util.setup_logging()
+                root = logging.getLogger("sbomops")
+                h = root.handlers[0]
+                self.addCleanup(root.handlers.clear)
+                rec = logging.makeLogRecord({"msg": "x", "levelname": "INFO", "created": 0.0})
+                self.assertEqual(h.format(rec), "1970-01-01T00:00:00Z INFO x")
+                c = load("cases/slack/full.json")
+                self.assertEqual(render_slack(c), c["want"])
+
+
 class SlackSpecTest(unittest.TestCase):
+    def test_jst(self):
+        for s, want in load("cases/util.json")["slack_jst"]:
+            self.assertEqual(slack._jst(s), want)
+
     def test_golden(self):
         for p in sorted(glob.glob(os.path.join(SPEC, "cases", "slack", "*.json"))):
             with self.subTest(case=os.path.basename(p)):
@@ -262,7 +295,7 @@ class ScenarioSpecTest(unittest.TestCase):
             state = os.path.join(d, "fake-state")
             os.makedirs(state)
             os.makedirs(os.path.join(d, "app"))
-            today = dt.date.today()
+            today = util.today()
             m = {"{dirname}": safe_name(d.strip("/")), "{dir}": d, "{fake}": fake}
             for n in range(0, 31):
                 m[f"{{today+{n}}}"] = (today + dt.timedelta(days=n)).isoformat()

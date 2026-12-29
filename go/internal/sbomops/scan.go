@@ -148,11 +148,11 @@ func ScanUnit(cfg *Config, u Unit, dataDir string) (string, Result, error) {
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return "", Result{}, err
 	}
-	out := filepath.Join(d, time.Now().Format("20060102T150405")+".cdx.json")
+	out := filepath.Join(d, Now().Format("20060102T150405")+".cdx.json")
 	tmp := out + ".part"
 	logp := filepath.Join(dataDir, "logs", "syft", UniqueName(u.ID)+".log")
 	os.MkdirAll(filepath.Dir(logp), 0o755)
-	os.WriteFile(logp, []byte(fmt.Sprintf("# %s %s\n", time.Now().Format("2006-01-02 15:04:05"), u.Source)), 0o644)
+	os.WriteFile(logp, []byte(fmt.Sprintf("# %s %s\n", ISO(Now()), u.Source)), 0o644)
 	env := map[string]string{
 		"SYFT_CHECK_FOR_APP_UPDATE": "false",
 		// ファイル単位のハッシュ等は不要で、メモリを最も使うため無効化
@@ -223,17 +223,35 @@ func ScanUnit(cfg *Config, u Unit, dataDir string) (string, Result, error) {
 		return "", r, err
 	}
 	logInfo("  -> %d components, %s, peak RSS %dMiB", len(bom.Components), FmtDuration(r.Elapsed), r.PeakRSS>>20)
-	pruneSBOM(d, cfg.Retention.SbomKeep)
+	pruneSBOM(d, cfg.Retention.SbomKeep, out)
 	return out, r, nil
 }
 
-func pruneSBOM(d string, keep int) {
-	files, _ := filepath.Glob(filepath.Join(d, "*.cdx.json"))
-	sort.Strings(files)
-	if keep < 1 {
-		keep = 1
+// pruneSBOM は今回の出力 current と、残りを更新時刻の新しい順に keep - 1 件だけ残す (名前の時刻は前後しうるので使わない)。
+func pruneSBOM(d string, keep int, current string) {
+	all, _ := filepath.Glob(filepath.Join(d, "*.cdx.json"))
+	var files []string
+	mtime := map[string]time.Time{}
+	for _, f := range all {
+		if f == current {
+			continue
+		}
+		fi, err := os.Stat(f)
+		if err != nil {
+			logWarn("古い SBOM を調べられない: %s (%v)", f, err)
+			return
+		}
+		files = append(files, f)
+		mtime[f] = fi.ModTime()
 	}
-	for i := 0; i < len(files)-keep; i++ {
+	sort.Slice(files, func(i, j int) bool {
+		a, b := files[i], files[j]
+		if !mtime[a].Equal(mtime[b]) {
+			return mtime[a].After(mtime[b])
+		}
+		return a > b
+	})
+	for i := max(keep, 1) - 1; i < len(files); i++ {
 		os.Remove(files[i])
 	}
 }

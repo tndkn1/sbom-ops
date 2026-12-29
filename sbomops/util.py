@@ -7,6 +7,7 @@ import logging
 import os
 import re
 import tempfile
+import time
 
 log = logging.getLogger("sbomops")
 
@@ -56,6 +57,16 @@ def fmt_duration(sec: float) -> str:
 
 def now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+
+
+def today() -> dt.date:
+    """UTC の今日。日付 (初出日・期限・ファイル名) は実行環境のタイムゾーンによらない"""
+    return now().date()
+
+
+def fmt_utc(t: dt.datetime) -> str:
+    """表示用の UTC の日時 (分まで)。Slack はこの形を見つけて日本時間を足す"""
+    return t.astimezone(dt.timezone.utc).replace(tzinfo=None).isoformat(" ", "minutes") + " UTC"
 
 
 def iso(t: dt.datetime | None) -> str | None:
@@ -123,7 +134,8 @@ def hide_url(s: str, url: str) -> str:
 
 
 def setup_logging(verbose: bool = False, logfile: str | None = None) -> None:
-    fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%dT%H:%M:%S")
+    fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%dT%H:%M:%SZ")
+    fmt.converter = time.gmtime
     root = logging.getLogger("sbomops")
     root.setLevel(logging.DEBUG if verbose else logging.INFO)
     root.handlers.clear()

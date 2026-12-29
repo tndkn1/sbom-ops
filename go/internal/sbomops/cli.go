@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strings"
 	"syscall"
-	"time"
 )
 
 const usage = `sbomops-go run          期限の来た対象の SBOM を作り、全 SBOM を照合して通知する (日次の本体)
@@ -365,11 +364,11 @@ func cmdTestNotify(cfg *Config, args []string, stderr io.Writer) (int, error) {
 		return 2, nil
 	}
 	ep := 0.02
-	d := time.Now().Format("2006-01-02")
+	d := today()
 	sample := &Finding{Key: "test", Unit: "os", VulnID: "CVE-0000-0000", Pkg: "example", PkgType: "ubuntu",
 		Version: "1.0", Fixed: "1.1", VStatus: "fixed", Severity: "HIGH", Title: "sbomops のテスト通知",
 		EPSS: &ep, FirstSeen: d}
-	rp := &Report{Host: cfg.HostLabel, Date: d, Items: []Item{{sample, "new"}}, Warnings: []string{"これはテスト通知です"}}
+	rp := &Report{Host: cfg.HostLabel, Date: fmtUTC(Now()), Items: []Item{{sample, "new"}}, Warnings: []string{"これはテスト通知です"}}
 	if cfg.Notify.Policy.ReportVersions {
 		for _, x := range VersionReport(cfg) {
 			rp.Versions = append(rp.Versions, x[1])

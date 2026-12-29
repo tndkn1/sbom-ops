@@ -93,7 +93,7 @@ func scanPhase(cfg *Config, st *Store, units []Unit, only map[string]bool, force
 		if !inTodo[u.ID] {
 			s := "周期内"
 			if us := state[u.ID]; us != nil && us.LastScanTS != 0 {
-				s += " (前回 " + time.Unix(int64(us.LastScanTS), 0).Format("01/02") + ")"
+				s += " (前回 " + fmtUTC(time.Unix(int64(us.LastScanTS), 0)) + ")"
 			}
 			tm.get(u.ID).SyftSkip = sp(s)
 		}
@@ -283,7 +283,7 @@ func staleWarnings(cfg *Config, st *Store, units []Unit) []string {
 	return out
 }
 
-func buildReport(cfg *Config, st *Store, resolvedKeys, warnings []string, day string) (*Report, error) {
+func buildReport(cfg *Config, st *Store, resolvedKeys, warnings []string, started string) (*Report, error) {
 	pol := cfg.Notify.Policy
 	t := Now()
 	rows, err := st.QueryFindings("state='open' AND eligible=1 AND class='active'")
@@ -310,7 +310,7 @@ func buildReport(cfg *Config, st *Store, resolvedKeys, warnings []string, day st
 			}
 		}
 	}
-	rp := &Report{Host: cfg.HostLabel, Date: day, Items: items, Resolved: resolved, OpenCounts: counts,
+	rp := &Report{Host: cfg.HostLabel, Date: started, Items: items, Resolved: resolved, OpenCounts: counts,
 		Assess: map[string]*Assessment{}}
 	if pol.NotifyWarnings {
 		rp.Warnings = warnings
@@ -462,8 +462,9 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 		return 2, err
 	}
 	defer st.Close()
-	day := today()
-	rid, _ := st.StartRun(ISO(Now()))
+	t0 := Now()
+	day, started := t0.Format("2006-01-02"), fmtUTC(t0)
+	rid, _ := st.StartRun(ISO(t0))
 	var warnings []string
 	tm := newTimingMap()
 	var skipped []Skip
@@ -479,7 +480,7 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 			if errors.As(e, &re) {
 				failed = string(re)
 			}
-			rp := &Report{Host: cfg.HostLabel, Date: day, Failed: failed, Warnings: warnings}
+			rp := &Report{Host: cfg.HostLabel, Date: started, Failed: failed, Warnings: warnings}
 			attachRunInfo(cfg, rp, nil, tm, skipped, vers)
 			sendReport(cfg, st, rp, o.DryRun)
 		}
@@ -521,7 +522,7 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 		return fail(err)
 	}
 	warnings = append(warnings, staleWarnings(cfg, st, units)...)
-	rp, err := buildReport(cfg, st, resolved, warnings, day)
+	rp, err := buildReport(cfg, st, resolved, warnings, started)
 	if err != nil {
 		return fail(err)
 	}
@@ -548,7 +549,7 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 	if !o.NoNotify {
 		errs = sendReport(cfg, st, rp, o.DryRun)
 	}
-	RunRetention(cfg, time.Now())
+	RunRetention(cfg, Now())
 	result := "ok"
 	if errs > 0 {
 		result = "notify_failed"

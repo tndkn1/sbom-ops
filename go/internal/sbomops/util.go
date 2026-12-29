@@ -24,7 +24,7 @@ var (
 	verbose bool
 )
 
-// SetupLogging は Python 版と同じ書式 ("2026-01-01T03:00:00 INFO ...") でログを出す。
+// SetupLogging は Python 版と同じ書式 ("2026-01-01T03:00:00Z INFO ...") でログを出す。
 func SetupLogging(v bool, logfile string) error {
 	verbose = v
 	var w io.Writer = os.Stderr
@@ -46,7 +46,7 @@ func logf(level, format string, a ...any) {
 	if level == "DEBUG" && !verbose {
 		return
 	}
-	logger.Printf("%s %s %s", time.Now().Format("2006-01-02T15:04:05"), level, fmt.Sprintf(format, a...))
+	logger.Printf("%s %s %s", time.Now().UTC().Format("2006-01-02T15:04:05Z"), level, fmt.Sprintf(format, a...))
 }
 
 func logDebug(format string, a ...any) { logf("DEBUG", format, a...) }
@@ -223,7 +223,11 @@ func ParseISO(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-func today() string { return time.Now().Format("2006-01-02") }
+// today は UTC の今日。日付 (初出日・期限・ファイル名) は実行環境のタイムゾーンによらない。
+func today() string { return Now().Format("2006-01-02") }
+
+// fmtUTC は表示用の UTC の日時 (分まで)。Slack はこの形を見つけて日本時間を足す。
+func fmtUTC(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") }
 
 func epoch(t time.Time) float64 { return float64(t.UnixNano()) / 1e9 }
 

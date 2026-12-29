@@ -10,7 +10,7 @@ import urllib.request
 
 from . import __version__
 from .scan import find_tool
-from .util import log, strip_urls
+from .util import fmt_utc, log, parse_iso, strip_urls
 
 UA = "sbomops/1.0"
 # (名前, GitHub のリポジトリ, その JSON で版が入っているキー)
@@ -109,12 +109,16 @@ def line(name: str, cur: str | None, cur_err: str, new: str | None, new_err: str
 
 
 def _ts(s) -> str:
-    """trivy の時刻 (2026-12-15T13:08:55.247745082Z) を分までにする"""
+    """trivy の時刻やビルド日時 (2026-12-15T13:08:55.247745082Z) を UTC の分までにする。読めなければそのまま返す"""
     if not s or not isinstance(s, str):
         return "?"
-    if len(s) >= 16 and s[10] == "T":
-        return s[:10] + " " + s[11:16] + (" UTC" if s.endswith("Z") else "")
-    return s
+    if len(s) < 16 or s[10] != "T":
+        return s
+    try:
+        # 小数秒は桁数によって Python 3.9 が読めない。分までしか出さないので捨てる
+        return fmt_utc(parse_iso(re.sub(r"\.[0-9]+", "", s)))
+    except (ValueError, OverflowError):
+        return s
 
 
 def db_line(j: dict | None) -> str:

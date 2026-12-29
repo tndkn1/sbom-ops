@@ -168,7 +168,7 @@ func tags(r *Finding, kind string) []string {
 		t = append(t, "EPSS "+pyFixed2(*r.EPSS))
 	}
 	if kind == "remind" {
-		t = append(t, "未対応 "+r.FirstSeen+"〜")
+		t = append(t, "未対応 "+r.FirstSeen+" (UTC)〜")
 	} else {
 		t = append(t, ":new:")
 	}
@@ -287,7 +287,7 @@ func groupLine(group []Item, assess map[string]*Assessment) string {
 	if anyNew {
 		t = append(t, ":new:")
 	} else {
-		t = append(t, "未対応 "+first+"〜")
+		t = append(t, "未対応 "+first+" (UTC)〜")
 	}
 	var best *Assessment
 	for _, x := range group {
@@ -306,9 +306,28 @@ func ordOf(sev string) int {
 	return 9
 }
 
-func hms(ts float64) string {
-	sec := int64(ts)
-	return time.Unix(sec, 0).Format("15:04:05")
+// jst は日本時間。夏時間がないので固定で、実行環境の tzdata に頼らない。
+var jst = time.FixedZone("JST", 9*3600)
+
+var utcRe = regexp.MustCompile(`[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC`)
+
+// addJST は文の中の UTC の日時 (fmtUTC の形) に日本時間を併記する。UTC 以外の時刻を出すのは Slack だけ。
+func addJST(s string) string {
+	return utcRe.ReplaceAllStringFunc(s, func(m string) string {
+		t, err := time.Parse("2006-01-02 15:04 UTC", m)
+		if err != nil {
+			return m
+		}
+		return m + t.In(jst).Format(" (2006-01-02 15:04 JST)")
+	})
+}
+
+// span は開始〜終了の時刻を UTC と日本時間で出す。
+func span(start, end float64) string {
+	f := func(z *time.Location) string {
+		return time.Unix(int64(start), 0).In(z).Format("15:04:05") + "〜" + time.Unix(int64(end), 0).In(z).Format("15:04:05")
+	}
+	return fmt.Sprintf("%s UTC (%s JST)", f(time.UTC), f(jst))
 }
 
 func stepText(name string, t *Step, skip string) string {
@@ -322,7 +341,7 @@ func stepText(name string, t *Step, skip string) string {
 	if !t.OK {
 		mark = ":x: "
 	}
-	return fmt.Sprintf("%s%s %s〜%s (%s)", mark, name, hms(t.Start), hms(t.End), FmtDuration(t.Sec))
+	return fmt.Sprintf("%s%s %s (%s)", mark, name, span(t.Start, t.End), FmtDuration(t.Sec))
 }
 
 func timingLine(t *Timing) string {
@@ -363,11 +382,11 @@ func timingLines(timings []*Timing) []string {
 			failed = append(failed, t)
 		}
 	}
-	span := "実行なし"
+	total := "実行なし"
 	if ran {
-		span = fmt.Sprintf("%s〜%s (%s)", hms(start), hms(end), FmtDuration(end-start))
+		total = fmt.Sprintf("%s (%s)", span(start, end), FmtDuration(end-start))
 	}
-	out := []string{fmt.Sprintf("*調査時間* %s / %d 対象 (syft %d / trivy %d)", span, len(timings), syft, trivy)}
+	out := []string{fmt.Sprintf("*調査時間* %s / %d 対象 (syft %d / trivy %d)", total, len(timings), syft, trivy)}
 	for _, t := range failed[:min(len(failed), maxFailed)] {
 		out = append(out, timingLine(t))
 	}
@@ -419,7 +438,7 @@ func (n *SlackNotifier) Render(rp *Report) SlackPayload {
 		}
 	}
 	rem := len(rp.Items) - nnew
-	title := fmt.Sprintf("SBOM %s %s", rp.Host, rp.Date)
+	title := fmt.Sprintf("SBOM %s %s", rp.Host, addJST(rp.Date))
 	var summary string
 	switch {
 	case rp.Failed != "":
@@ -567,7 +586,7 @@ func (n *SlackNotifier) Render(rp *Report) SlackPayload {
 	if len(rp.Versions) > 0 {
 		vl := []string{"*バージョン*"}
 		for _, v := range rp.Versions {
-			vl = append(vl, esc(v))
+			vl = append(vl, esc(addJST(v)))
 		}
 		blocks = append(blocks, Block{Type: "divider"})
 		for _, c := range chunks(vl) {

@@ -133,6 +133,10 @@ sbomops test-notify [--dry-run]
 
 `sbomops -v ...` で詳細ログ。設定ファイルは `-c`、`$SBOMOPS_CONFIG`、`/etc/sbomops/config.yaml` の順に探す。
 
+時刻は内部 (状態 DB・ログ・ファイル名・コマンドの表示・受容リストの期限) ではすべて UTC で扱う。
+Slack の通知だけ `2026-12-15 13:08 UTC (2026-12-15 22:08 JST)` のように日本時間を併記する。
+`run` を動かす時刻は、systemd の timer (ホストのタイムゾーン) かコンテナの環境変数 `TZ` で決まる。
+
 ## 日次の流れ
 
 1. 周期が来た単位だけ syft で SBOM (CycloneDX) を作り直す。期限切れの長いものから順に、`scan_budget` まで
@@ -201,7 +205,7 @@ notify:
 ```
 
 受容リスト (`/etc/sbomops/accepted.tsv`) の書式は `vuln_id unit package 期限 理由` (空白区切り、glob 可)。
-期限を過ぎると通常の通知対象に戻り、警告にも出る。
+期限 (UTC の日付) を過ぎると通常の通知対象に戻り、警告にも出る。
 
 ## AI による評価
 

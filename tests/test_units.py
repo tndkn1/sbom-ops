@@ -111,7 +111,7 @@ class PolicyTest(unittest.TestCase):
     def test_old_kernel(self):
         cfg = config.load(None)
         with mock.patch("sbomops.host.running_kernel", return_value="7.0.0-44-generic"):
-            c = policy.Classifier(cfg, dt.date.today())
+            c = policy.Classifier(cfg, dt.datetime.now(dt.timezone.utc).date())
         old = row(pkg="linux-image-7.0.0-38-generic", purl="pkg:deb/ubuntu/linux-image-7.0.0-38-generic@7.0.0-38.38")
         cur = row(pkg="linux-image-7.0.0-44-generic", purl="pkg:deb/ubuntu/linux-image-7.0.0-44-generic@7.0.0-44.44")
         rpm_old = row(pkg="kernel-core", version="5.14.0-427.el9", purl="pkg:rpm/rocky/kernel-core@5.14.0-427.el9")
@@ -215,8 +215,8 @@ class SlackTest(unittest.TestCase):
         text = "\n".join(b["text"]["text"] for b in n.render(rp)["blocks"] if b["type"] == "section")
         self.assertIn("*調査対象外*", text)
         self.assertIn("`off` 無効 (enabled: false)", text)
-        self.assertRegex(text, r"\*調査時間\* \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d \(83s\) / 2 対象 \(syft 1 / trivy 1\)")
-        self.assertRegex(text, r"`os`  syft \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d \(75s\) / :x: trivy .*\(3s\)")
+        self.assertRegex(text, r"\*調査時間\* \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d UTC \(\d\d:\d\d:\d\d〜\d\d:\d\d:\d\d JST\) \(83s\) / 2 対象 \(syft 1 / trivy 1\)")
+        self.assertRegex(text, r"`os`  syft \d\d:\d\d:\d\d〜\d\d:\d\d:\d\d UTC \(.*JST\) \(75s\) / :x: trivy .*\(3s\)")
         self.assertNotIn("`opt`", text)   # 失敗していない対象は個別に出さない
 
     def test_timings_do_not_grow_with_targets(self):
@@ -257,6 +257,22 @@ class SlackTest(unittest.TestCase):
                 text = "".join(traceback.format_exception(None, cm.exception, cm.exception.__traceback__))   # log.exception でも出ないこと
                 self.assertIn(want, text)
                 self.assertNotIn("DUMMYTOKEN", text)
+
+
+class PruneSbomTest(unittest.TestCase):
+    def test_keeps_current(self):
+        """今回の SBOM は、名前の時刻が古くても更新時刻が同じでも消さない。残りは更新時刻の新しい順に keep - 1 件"""
+        from sbomops.scan import _prune
+        cur, a, b = "20260101T120000.cdx.json", "20260101T130000.cdx.json", "20260101T140000.cdx.json"
+        for mtimes, keep, want in (((1000, 1000, 1000), 1, [cur]), ((1000, 3000, 2000), 0, [cur]),
+                                   ((1000, 3000, 2000), 2, [cur, a]), ((1000, 1000, 1000), 3, [cur, a, b])):
+            with self.subTest(mtimes=mtimes, keep=keep), tempfile.TemporaryDirectory() as d:
+                for name, t in zip((cur, a, b), mtimes):
+                    with open(os.path.join(d, name), "w"):
+                        pass
+                    os.utime(os.path.join(d, name), (t, t))
+                _prune(d, keep, os.path.join(d, cur))
+                self.assertEqual(sorted(os.listdir(d)), want)
 
 
 if __name__ == "__main__":

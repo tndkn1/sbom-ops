@@ -181,20 +181,20 @@ func orQ(s string) string {
 	return s
 }
 
-// trivyTS は trivy の時刻やビルド日時 (2026-12-15T13:08:55.247745082Z) を分までにする。
+// trivyTS は trivy の時刻やビルド日時 (2026-12-15T13:08:55.247745082Z) を UTC の分までにする。読めなければそのまま返す。
 func trivyTS(v any) string {
 	s, _ := v.(string)
 	if s == "" {
 		return "?"
 	}
-	if len(s) >= 16 && s[10] == 'T' {
-		out := s[:10] + " " + s[11:16]
-		if strings.HasSuffix(s, "Z") {
-			out += " UTC"
-		}
-		return out
+	if len(s) < 16 || s[10] != 'T' {
+		return s
 	}
-	return s
+	t, ok := ParseISO(s)
+	if !ok {
+		return s
+	}
+	return fmtUTC(t)
 }
 
 // dbLine は trivy の脆弱性 DB の版 (スキーマ)・作成日時・取得日時。j は `trivy version` の JSON (nil は実行できない)。

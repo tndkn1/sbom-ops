@@ -17,7 +17,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-	"time"
 )
 
 var specDir = func() string {
@@ -235,8 +234,9 @@ func TestSpecVersions(t *testing.T) {
 			Want []string `json:"want"`
 		} `json:"line"`
 		DBLine []struct {
-			JSON map[string]any `json:"json"`
-			Want string         `json:"want"`
+			JSON  map[string]any `json:"json"`
+			Want  string         `json:"want"`
+			Slack string         `json:"slack"`
 		} `json:"db_line"`
 		Version  string `json:"version"`
 		SelfLine []struct {
@@ -249,6 +249,9 @@ func TestSpecVersions(t *testing.T) {
 	for _, x := range c.DBLine {
 		if got := dbLine(x.JSON); got != x.Want {
 			t.Errorf("dbLine(%v) = %q; want %q", x.JSON, got, x.Want)
+		}
+		if got := addJST(dbLine(x.JSON)); x.Slack != "" && got != x.Slack {
+			t.Errorf("Slack: dbLine(%v) = %q; want %q", x.JSON, got, x.Slack)
 		}
 	}
 	for _, x := range c.Outdated {
@@ -646,9 +649,6 @@ func (c *slackCase) report(t *testing.T) *Report {
 }
 
 func TestSpecSlack(t *testing.T) {
-	old := time.Local
-	time.Local = time.UTC
-	defer func() { time.Local = old }()
 	files, _ := filepath.Glob(filepath.Join(specDir, "cases", "slack", "*.json"))
 	if len(files) == 0 {
 		t.Fatal("spec/cases/slack がない")
@@ -756,7 +756,7 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 	os.MkdirAll(filepath.Join(d, "app"), 0o755)
 	t.Setenv("FAKE_STATE", state)
 	m := [][2]string{{"{dirname}", SafeName(strings.Trim(d, "/"))}, {"{dir}", d}, {"{fake}", filepath.Join(specDir, "fake")}}
-	now := time.Now()
+	now := Now()
 	for n := 30; n >= 0; n-- {
 		m = append(m, [2]string{fmt.Sprintf("{today+%d}", n), now.AddDate(0, 0, n).Format("2006-01-02")},
 			[2]string{fmt.Sprintf("{today-%d}", n), now.AddDate(0, 0, -n).Format("2006-01-02")})

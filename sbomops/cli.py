@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import json
 import os
 import sys
 import time
 
 from . import config, pipeline, policy, targets
-from .util import fmt_duration, load_env_file, log, setup_logging
+from .util import fmt_duration, fmt_utc, load_env_file, log, now, setup_logging, today
 
 USAGE = """\
 sbomops run          期限の来た対象の SBOM を作り、全 SBOM を照合して通知する (日次の本体)
@@ -128,8 +127,8 @@ def cmd_test_notify(a, cfg) -> int:
     sample = {"key": "test", "unit": "os", "vuln_id": "CVE-0000-0000", "pkg": "example",
               "pkg_type": "ubuntu", "version": "1.0", "fixed": "1.1", "vstatus": "fixed",
               "severity": "HIGH", "title": "sbomops のテスト通知", "url": "", "location": "",
-              "purl": "", "kev": 0, "epss": 0.02, "first_seen": dt.date.today().isoformat()}
-    rp = notify.Report(host=cfg["host_label"], date=dt.date.today().isoformat(),
+              "purl": "", "kev": 0, "epss": 0.02, "first_seen": today().isoformat()}
+    rp = notify.Report(host=cfg["host_label"], date=fmt_utc(now()),
                        items=[(sample, "new")], warnings=["これはテスト通知です"])
     if cfg["notify"]["policy"].get("report_versions", True):
         rp.versions = [msg for _, msg in versions.report(cfg)]
@@ -188,7 +187,7 @@ def main(argv=None) -> int:
         return 2
     logfile = None
     if a.cmd == "run":
-        logfile = os.path.join(cfg["data_dir"], "logs", f"run-{dt.date.today().isoformat()}.log")
+        logfile = os.path.join(cfg["data_dir"], "logs", f"run-{today().isoformat()}.log")
     setup_logging(a.verbose, logfile)
     os.umask(0o077)
     fn = {"run": cmd_run, "status": cmd_status, "targets": cmd_targets, "findings": cmd_findings,

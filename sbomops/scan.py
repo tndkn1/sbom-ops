@@ -10,7 +10,7 @@ import time
 
 from . import host, runner
 from .targets import Unit
-from .util import fmt_duration, log, unique_name
+from .util import fmt_duration, iso, log, now, unique_name
 
 
 def find_tool(cfg: dict, name: str) -> str:
@@ -60,13 +60,13 @@ def scan_unit(cfg: dict, u: Unit, data_dir: str) -> tuple[str, runner.Result]:
     syft = find_tool(cfg, "syft")
     d = os.path.join(data_dir, "sbom", unique_name(u.id))
     os.makedirs(d, mode=0o700, exist_ok=True)
-    stamp = time.strftime("%Y%m%dT%H%M%S")
+    stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
     out = os.path.join(d, f"{stamp}.cdx.json")
     tmp = out + ".part"
     logp = os.path.join(data_dir, "logs", "syft", f"{unique_name(u.id)}.log")
     os.makedirs(os.path.dirname(logp), exist_ok=True)
     with open(logp, "w") as f:
-        f.write(f"# {time.strftime('%F %T')} {u.source}\n")
+        f.write(f"# {iso(now())} {u.source}\n")
     env = {
         "SYFT_CHECK_FOR_APP_UPDATE": "false",
         # ファイル単位のハッシュ等は不要で、メモリを最も使うため無効化
@@ -105,11 +105,13 @@ def scan_unit(cfg: dict, u: Unit, data_dir: str) -> tuple[str, runner.Result]:
     os.chmod(tmp, 0o600)
     os.replace(tmp, out)
     log.info("  -> %d components, %s, peak RSS %dMiB", n, fmt_duration(r.elapsed), r.peak_rss >> 20)
-    _prune(d, int(cfg["retention"].get("sbom_keep", 3)))
+    _prune(d, int(cfg["retention"].get("sbom_keep", 3)), out)
     return out, r
 
 
-def _prune(d: str, keep: int) -> None:
-    files = sorted(glob.glob(os.path.join(d, "*.cdx.json")))
-    for f in files[:-max(keep, 1)]:
+def _prune(d: str, keep: int, current: str) -> None:
+    """今回の出力 current と、残りを更新時刻の新しい順に keep - 1 件だけ残す (名前の時刻は前後しうるので使わない)"""
+    files = sorted((f for f in glob.glob(os.path.join(d, "*.cdx.json")) if f != current),
+                   key=lambda f: (os.path.getmtime(f), f), reverse=True)
+    for f in files[max(keep, 1) - 1:]:
         os.unlink(f)

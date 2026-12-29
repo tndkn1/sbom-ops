@@ -1,6 +1,7 @@
 """Slack Incoming Webhook への通知 (Block Kit)"""
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
@@ -15,6 +16,7 @@ SEV_ICON = {"CRITICAL": ":red_circle:", "HIGH": ":large_orange_circle:", "MEDIUM
 SEV_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
 MAX_TEXT = 2900      # section の text は 3000 文字まで
 MAX_BLOCKS = 48      # 1 メッセージ 50 ブロックまで
+JST = dt.timedelta(hours=9)   # 夏時間がないので固定
 MAX_FAILED = 5       # 調査時間の欄に個別に出す失敗の数
 
 
@@ -32,7 +34,7 @@ def _tags(r, kind: str) -> list[str]:
         tags.append(":rotating_light:KEV")
     if r["epss"] is not None and r["epss"] >= 0.01:
         tags.append(f"EPSS {r['epss']:.2f}")
-    tags.append(f"未対応 {r['first_seen']}〜" if kind == "remind" else ":new:")
+    tags.append(f"未対応 {r['first_seen']} (UTC)〜" if kind == "remind" else ":new:")
     return tags
 
 
@@ -77,20 +79,34 @@ def _group_line(group: list, assess: dict) -> str:
     ep = max((x["epss"] or 0) for x, _ in group)
     if ep >= 0.01:
         tags.append(f"EPSS {ep:.2f}")
-    tags.append(":new:" if any(k == "new" for _, k in group) else f"未対応 {min(x['first_seen'] for x, _ in group)}〜")
+    tags.append(":new:" if any(k == "new" for _, k in group) else f"未対応 {min(x['first_seen'] for x, _ in group)} (UTC)〜")
     best = next((assess[x["key"]] for x, _ in group if x["key"] in assess), None)
     return s + "  " + " ".join(tags) + _where(r) + _ai(best)
 
 
-def _hms(ts: float) -> str:
-    return time.strftime("%H:%M:%S", time.localtime(ts))
+def _jst(s: str) -> str:
+    """文の中の UTC の日時 (util.fmt_utc の形) に日本時間を併記する。UTC 以外の時刻を出すのは Slack だけ"""
+    def add(m):
+        try:
+            t = dt.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M") + JST
+        except (ValueError, OverflowError):
+            return m.group(0)
+        return f"{m.group(0)} ({t.isoformat(' ', 'minutes')} JST)"
+    return re.sub(r"([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}) UTC", add, s)
+
+
+def _span(start: float, end: float) -> str:
+    """開始〜終了の時刻を UTC と日本時間で出す"""
+    utc, jst = ("〜".join(time.strftime("%H:%M:%S", time.gmtime(t + off)) for t in (start, end))
+                for off in (0, JST.total_seconds()))
+    return f"{utc} UTC ({jst} JST)"
 
 
 def _step(name: str, t: dict | None, skip: str | None = None) -> str:
     if not t:
-        return f"{name} {_esc(skip or 'なし')}"
+        return f"{name} {_esc(_jst(skip or 'なし'))}"
     mark = "" if t["ok"] else ":x: "
-    return f"{mark}{name} {_hms(t['start'])}〜{_hms(t['end'])} ({fmt_duration(t['sec'])})"
+    return f"{mark}{name} {_span(t['start'], t['end'])} ({fmt_duration(t['sec'])})"
 
 
 def _timing_line(t: dict) -> str:
@@ -104,7 +120,7 @@ def _timing_lines(timings: list[dict]) -> list[str]:
     s = "*調査時間* "
     if steps:
         start, end = min(x["start"] for x in steps), max(x["end"] for x in steps)
-        s += f"{_hms(start)}〜{_hms(end)} ({fmt_duration(end - start)})"
+        s += f"{_span(start, end)} ({fmt_duration(end - start)})"
     else:
         s += "実行なし"
     syft, trivy = (sum(1 for t in timings if t[k]) for k in ("syft", "trivy"))
@@ -140,7 +156,7 @@ class SlackNotifier(Notifier):
         pol = self.policy
         new = sum(1 for _, k in rp.items if k == "new")
         rem = len(rp.items) - new
-        title = f"SBOM {rp.host} {rp.date}"
+        title = f"SBOM {rp.host} {_jst(rp.date)}"
         if rp.failed:
             summary = f":x: ジョブ失敗: {rp.failed}"
         elif rp.items:
@@ -215,7 +231,7 @@ class SlackNotifier(Notifier):
                 blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": c}})
         if rp.versions:
             blocks.append({"type": "divider"})
-            for c in _chunks(["*バージョン*"] + [_esc(v) for v in rp.versions]):
+            for c in _chunks(["*バージョン*"] + [_esc(_jst(v)) for v in rp.versions]):
                 blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": c}})
         if rp.timings:
             blocks.append({"type": "divider"})
