@@ -23,6 +23,13 @@ const Version = "0.1.0"
 // で埋め込む。なければ表示しない。
 var buildCommit, buildDate string
 
+const selfRepo = "tndkn1/sbom-ops"
+
+var (
+	anyTag  = regexp.MustCompile(`^v?(.+)$`)
+	selfTag = regexp.MustCompile(`^v([0-9]+\.[0-9]+\.[0-9]+)$`) // ほかの形のタグは比べられないので、更新ありにしない
+)
+
 type toolInfo struct {
 	name, repo string
 	key        string // `<tool> version` の JSON で版が入っているキー
@@ -87,8 +94,8 @@ func currentVersion(j map[string]any, jerr, key string) (string, string) {
 	return strings.TrimPrefix(v, "v"), ""
 }
 
-// latestVersion は (版, 取れなかった理由) を返す。
-func latestVersion(repo string) (string, string) {
+// latestVersion は (版, 取れなかった理由) を返す。pattern はリリースのタグの形で、合わなければ取れなかったものとして扱う。
+func latestVersion(repo string, pattern *regexp.Regexp) (string, string) {
 	tag, err := func() (string, error) {
 		req, err := http.NewRequest("GET", fmt.Sprintf(latestURL, repo), nil)
 		if err != nil {
@@ -116,10 +123,11 @@ func latestVersion(repo string) (string, string) {
 		logVersionDetail(repo+" の最新の版を取得できない", err)
 		return "", "取得できない"
 	}
-	if tag == "" {
+	m := pattern.FindStringSubmatch(tag)
+	if m == nil {
 		return "", "取得できない"
 	}
-	return strings.TrimPrefix(tag, "v"), ""
+	return m[1], ""
 }
 
 var versionNumRe = regexp.MustCompile(`^(\d+(?:\.\d+)*)`)
@@ -161,17 +169,21 @@ func versionLine(name, cur, curErr, new, newErr string, checkLatest bool, built 
 	if cur == "" {
 		s += " (" + curErr + ")"
 	}
-	if !checkLatest {
-		return "INFO", s + " / 最新 - (tools.check_latest: false)"
+	level, part := latestPart(cur, new, newErr, checkLatest)
+	return level, s + part
+}
+
+// latestPart は (ログの水準 INFO|WARNING, 最新の版の部分) を返す。
+func latestPart(cur, new, newErr string, checkLatest bool) (string, string) {
+	switch {
+	case !checkLatest:
+		return "INFO", " / 最新 - (tools.check_latest: false)"
+	case new == "":
+		return "INFO", " / 最新 ? (" + newErr + ")"
+	case cur != "" && versionOutdated(cur, new):
+		return "WARNING", " / 最新 " + new + " (更新あり)"
 	}
-	s += " / 最新 " + orQ(new)
-	if new == "" {
-		return "INFO", s + " (" + newErr + ")"
-	}
-	if cur != "" && versionOutdated(cur, new) {
-		return "WARNING", s + " (更新あり)"
-	}
-	return "INFO", s
+	return "INFO", " / 最新 " + new
 }
 
 func orQ(s string) string {
@@ -225,7 +237,17 @@ func selfLine(version, impl, commit, built string) string {
 	return s
 }
 
-func selfReport() string { return selfLine(Version, "Go", buildCommit, buildDate) }
+func selfText() string { return selfLine(Version, "Go", buildCommit, buildDate) }
+
+// selfReport は (ログの水準, sbomops 自身の版と最新のリリース) を返す。知らせるだけで、更新はしない (ADR 0019)。
+func selfReport(checkLatest bool) (string, string) {
+	var new, newErr string
+	if checkLatest {
+		new, newErr = latestVersion(selfRepo, selfTag)
+	}
+	level, part := latestPart(Version, new, newErr, checkLatest)
+	return level, selfText() + part
+}
 
 // dbReport は今の trivy の脆弱性 DB の表示。
 func dbReport(cfg *Config) string {
@@ -236,7 +258,8 @@ func dbReport(cfg *Config) string {
 // VersionReport は sbomops 自身・syft・trivy・trivy の脆弱性 DB の順に (水準, 文) を返す。
 func VersionReport(cfg *Config) [][2]string {
 	check := bool(cfg.Tools.CheckLatest)
-	out := [][2]string{{"INFO", selfReport()}}
+	level, self := selfReport(check)
+	out := [][2]string{{level, self}}
 	var trivyJSON map[string]any
 	for _, t := range versionTools {
 		j, jerr := versionJSON(cfg, t.name)
@@ -246,7 +269,7 @@ func VersionReport(cfg *Config) [][2]string {
 		cur, cerr := currentVersion(j, jerr, t.key)
 		var nv, nerr string
 		if check {
-			nv, nerr = latestVersion(t.repo)
+			nv, nerr = latestVersion(t.repo, anyTag)
 		}
 		built, _ := j["buildDate"].(string)
 		lv, msg := versionLine(t.name, cur, cerr, nv, nerr, check, built)

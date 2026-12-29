@@ -94,7 +94,23 @@ class VersionsSpecTest(unittest.TestCase):
                 self.assertEqual(slack._jst(versions.db_line(x["json"])), x["slack"])
         for x in self.c["self_line"]:
             self.assertEqual(versions.self_line(*x["args"]), x["want"])
+        for x in self.c["self_latest"]:
+            level, s = versions.latest_part(*x["args"])
+            self.assertEqual([level, s], x["want"])
         self.assertEqual(__version__, self.c["version"])
+
+    def test_self_update(self):
+        """最新のリリースを調べ、vX.Y.Z の新しい版だけを更新ありにする。check_latest: false なら問い合わせない"""
+        for x in self.c["self_release"]:
+            with self.subTest(tag=x["tag"]), mock.patch("urllib.request.urlopen") as op:
+                op.return_value.__enter__.return_value = io.StringIO(json.dumps({"tag_name": x["tag"]}))
+                level, s = versions.self_report(True)
+                self.assertEqual([level, s], [x["want"][0], versions.self_text() + x["want"][1]])
+                self.assertIn("/repos/tndkn1/sbom-ops/", op.call_args[0][0].full_url)
+        with mock.patch("urllib.request.urlopen") as op:
+            self.assertEqual(versions.self_report(False),
+                             ("INFO", versions.self_text() + " / 最新 - (tools.check_latest: false)"))
+            op.assert_not_called()
 
     def test_report_with_fake_tools(self):
         with tempfile.TemporaryDirectory() as d:
@@ -104,7 +120,7 @@ class VersionsSpecTest(unittest.TestCase):
                 got = [msg for _, msg in versions.report(cfg)]
                 op.assert_not_called()
             # 先頭は sbomops 自身の版 (実装ごとに違う)
-            self.assertEqual(got, [versions.self_report()] + self.c["report"])
+            self.assertEqual(got, [versions.self_report(False)[1]] + self.c["report"])
 
     def test_strip_urls(self):
         for s, want in self.c["strip_urls"]:
@@ -118,7 +134,7 @@ class VersionsSpecTest(unittest.TestCase):
         cfg["notify"]["slack"]["enabled"] = False
         # 100 字で切る前に URL を伏せること
         err = urllib.error.URLError("proxy http://u:DUMMYTOKEN" + "x" * 100 + "@proxy.example/ failed")
-        want = [versions.self_report()] + self.c["report_failed"]
+        want = [versions.self_text() + " / 最新 ? (取得できない)"] + self.c["report_failed"]
         with mock.patch("urllib.request.urlopen", side_effect=err), self.assertLogs("sbomops", "INFO") as logs:
             vers = pipeline.log_versions(cfg)                     # run
             rp = notify.Report(host="h", date="2026-01-01")

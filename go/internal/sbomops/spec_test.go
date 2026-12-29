@@ -243,6 +243,10 @@ func TestSpecVersions(t *testing.T) {
 			Args [4]string `json:"args"`
 			Want string    `json:"want"`
 		} `json:"self_line"`
+		SelfLatest []struct {
+			Args []any     `json:"args"`
+			Want [2]string `json:"want"`
+		} `json:"self_latest"`
 		Report []string `json:"report"`
 	}
 	loadSpec(t, "cases/versions.json", &c)
@@ -268,6 +272,15 @@ func TestSpecVersions(t *testing.T) {
 		}
 	}
 	str := func(v any) string { s, _ := v.(string); return s }
+	if len(c.SelfLatest) == 0 {
+		t.Fatal("self_latest がない")
+	}
+	for _, x := range c.SelfLatest {
+		a := x.Args
+		if lv, s := latestPart(str(a[0]), str(a[1]), str(a[2]), a[3].(bool)); lv != x.Want[0] || s != x.Want[1] {
+			t.Errorf("latestPart(%v) = %q, %q; want %q", a, lv, s, x.Want)
+		}
+	}
 	for _, x := range c.Line {
 		a := x.Args
 		built := ""
@@ -288,8 +301,38 @@ func TestSpecVersions(t *testing.T) {
 		got = append(got, x[1])
 	}
 	// 先頭は sbomops 自身の版 (実装ごとに違う)
-	if want := append([]string{selfReport()}, c.Report...); !reflect.DeepEqual(got, want) {
+	if want := append([]string{selfText() + " / 最新 - (tools.check_latest: false)"}, c.Report...); !reflect.DeepEqual(got, want) {
 		t.Errorf("VersionReport = %q; want %q", got, want)
+	}
+}
+
+// 最新のリリースを調べ、vX.Y.Z の新しい版だけを更新ありにする。
+func TestSelfUpdate(t *testing.T) {
+	var c struct {
+		SelfRelease []struct {
+			Tag  any       `json:"tag"`
+			Want [2]string `json:"want"`
+		} `json:"self_release"`
+	}
+	loadSpec(t, "cases/versions.json", &c)
+	if len(c.SelfRelease) == 0 {
+		t.Fatal("self_release がない")
+	}
+	var asked string
+	var tag any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.Path
+		json.NewEncoder(w).Encode(map[string]any{"tag_name": tag})
+	}))
+	defer srv.Close()
+	saved := latestURL
+	latestURL = srv.URL + "/%s"
+	defer func() { latestURL = saved }()
+	for _, x := range c.SelfRelease {
+		tag = x.Tag
+		if lv, s := selfReport(true); lv != x.Want[0] || s != selfText()+x.Want[1] || asked != "/tndkn1/sbom-ops" {
+			t.Errorf("tag %q: selfReport = %q, %q (問い合わせ先 %q); want %q", x.Tag, lv, s, asked, x.Want)
+		}
 	}
 }
 
@@ -326,7 +369,7 @@ func TestErrorDetailNotInSlack(t *testing.T) {
 	cfg.Notify.Policy = defaultPolicy(t, nil)
 	rp := &Report{Host: "h", Date: "2026-01-01"}
 	attachRunInfo(cfg, rp, nil, newTimingMap(), nil, logVersions(cfg)) // run
-	if want := append([]string{selfReport()}, c.ReportFailed...); !reflect.DeepEqual(rp.Versions, want) {
+	if want := append([]string{selfText() + " / 最新 ? (取得できない)"}, c.ReportFailed...); !reflect.DeepEqual(rp.Versions, want) {
 		t.Errorf("versions = %q; want %q", rp.Versions, want)
 	}
 	n := &SlackNotifier{Cfg: cfg.Notify.Slack, Policy: cfg.Notify.Policy}
