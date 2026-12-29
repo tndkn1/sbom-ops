@@ -17,7 +17,7 @@ import (
 )
 
 // Version は Python 版の __version__ と同じ (spec/cases/versions.json で確かめる)。
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 // ビルド時に -ldflags "-X github.com/tndkn1/sbom-ops/go/internal/sbomops.buildCommit=... -X ...buildDate=..."
 // で埋め込む。なければ表示しない。
