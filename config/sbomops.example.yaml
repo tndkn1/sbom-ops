@@ -121,6 +121,12 @@ notify:
     webhook_env: SLACK_WEBHOOK_URL
     mention: "<!here>"
     mention_on: [kev, critical]   # kev / critical / new / any
+  # run の完了を外の死活監視 (healthchecks.io 互換) に知らせる。Slack に送らない日も送るので、
+  # ping が来ないこと = 止まった・届かない、を監視側が知らせてくれる (docs/adr/0021)
+  heartbeat:
+    enabled: false
+    url_env: SBOMOPS_HEARTBEAT_URL   # 成功は <URL>、失敗は <URL>/fail に GET。URL は secrets.env に置く
+    timeout: 10                      # 秒
 
 # ---------------------------------------------------------------- AI による評価 (任意)
 # 通知対象を Claude Code / Codex に評価させ、優先度 (P1-P4) と対処を通知に付ける。

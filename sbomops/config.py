@@ -86,6 +86,12 @@ DEFAULTS = {
             "mention_on": ["kev", "critical"],
             "timeout": 20,
         },
+        # run の完了を外の死活監視 (healthchecks.io 互換) に知らせる (docs/adr/0021)
+        "heartbeat": {
+            "enabled": False,
+            "url_env": "SBOMOPS_HEARTBEAT_URL",  # 成功は <URL>、失敗は <URL>/fail に GET する
+            "timeout": 10,
+        },
     },
     "assess": {
         "enabled": False,

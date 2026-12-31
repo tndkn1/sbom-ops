@@ -65,6 +65,7 @@ CRITICAL だけを通知する。変えるときは自分の設定をマウン�
 | 環境変数 | 既定 | 内容 |
 |---|---|---|
 | `SLACK_WEBHOOK_URL` | | Slack の Incoming Webhook (`secrets_file` の代わり) |
+| `SBOMOPS_HEARTBEAT_URL` | | 死活監視の ping URL。`notify.heartbeat.enabled: true` の設定と組み合わせる (docs/adr/0021) |
 | `TZ` | UTC | `SBOMOPS_RUN_AT` のタイムゾーン。通知とログの時刻には影響しない |
 | `SBOMOPS_RUN_AT` | `03:00` | 毎日の実行時刻 |
 | `SBOMOPS_RUN_ON_START` | `0` | `1` なら起動直後にも 1 回実行する |

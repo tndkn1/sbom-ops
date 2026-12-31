@@ -75,6 +75,11 @@
           "critical"
         ],
         "timeout": 20
+      },
+      "heartbeat": {
+        "enabled": false,
+        "url_env": "SBOMOPS_HEARTBEAT_URL",
+        "timeout": 10
       }
     },
     "assess": {

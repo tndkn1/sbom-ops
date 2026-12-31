@@ -9,7 +9,7 @@ import shutil
 import time
 import traceback
 
-from . import host, match, notify, policy, scan, targets, versions
+from . import heartbeat, host, match, notify, policy, scan, targets, versions
 from .enrich import Enricher
 from .store import Store
 from .util import fmt_duration, fmt_utc, iso, log, now, parse_duration, parse_iso, strip_urls
@@ -347,6 +347,8 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
         result = "ok" if not errs and not rp.warnings else ("notify_failed" if errs else "warn")
         st.finish_run(rid, iso(now()), result, summary)
         log.info("完了 result=%s %s", result, summary)
+        if not (no_notify or dry_run):
+            heartbeat.ping(cfg, not errs)
         return 1 if errs else 0
     except Exception as e:
         log.error("run 失敗\n%s", strip_urls(traceback.format_exc()))
@@ -359,6 +361,8 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
                 send(cfg, st, rp, dry_run)
             except Exception:  # noqa: BLE001
                 log.exception("失敗通知も送れなかった")
+            if not dry_run:
+                heartbeat.ping(cfg, False)
         return 2
     finally:
         st.close()

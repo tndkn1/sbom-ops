@@ -1,0 +1,8 @@
+{
+  "_doc": "heartbeat は既定で無効。URL の環境変数があっても送らない",
+  "env": {"SBOMOPS_HEARTBEAT_URL": "https://hc.example/ping/DUMMY-check"},
+  "steps": [
+    {"set_version": "1.0"},
+    {"run": {}, "expect": {"rc": 0, "sent": true, "heartbeat": []}}
+  ]
+}

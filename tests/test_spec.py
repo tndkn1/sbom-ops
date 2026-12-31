@@ -355,7 +355,16 @@ class ScenarioSpecTest(unittest.TestCase):
                 json.dump(user, f)
             cfg = config.load(cpath)
             sent = []
-            with mock.patch.dict(os.environ, {"FAKE_STATE": state}), \
+            pings = []   # heartbeat に送った URL の種類 ("ok" / "fail")
+            hb_base = (sc.get("env") or {}).get("SBOMOPS_HEARTBEAT_URL", "")
+
+            def fake_get(url, timeout):
+                pings.append("fail" if url == hb_base.rstrip("/") + "/fail" else
+                             "ok" if url == hb_base.rstrip("/") else url)
+                return 200
+
+            with mock.patch.dict(os.environ, {"FAKE_STATE": state, **(sc.get("env") or {})}), \
+                    mock.patch("sbomops.heartbeat._get", fake_get), \
                     mock.patch("sbomops.notify.slack.SlackNotifier.send",
                                lambda _s, rp, dry_run=False: (_s.render(rp), sent.append(rp))):
                 for i, step in enumerate(sc["steps"]):
@@ -384,12 +393,14 @@ class ScenarioSpecTest(unittest.TestCase):
                         st.close()
                     elif "run" in step:
                         r = step["run"]
-                        before = len(sent)
+                        before, pings_before = len(sent), len(pings)
                         with self.assertLogs("sbomops", "INFO") as logs:
                             rc = pipeline.run(cfg, force=r.get("force", False), no_scan=r.get("no_scan", False))
                         for want in step["expect"].get("log") or []:
                             self.assertRegex("\n".join(logs.output), want, ctx)
                         self._check(step["expect"], rc, sent[before:], ctx)
+                        if "heartbeat" in step["expect"]:
+                            self.assertEqual(pings[pings_before:], step["expect"]["heartbeat"], ctx)
                         if "sbom_dirs" in step["expect"]:
                             st = Store(os.path.join(cfg["data_dir"], "state.db"))
                             got = {os.path.dirname(u["sbom_path"]) for u in st.units().values()}

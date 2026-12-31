@@ -117,9 +117,17 @@ type NoiseCfg struct {
 }
 
 type NotifyCfg struct {
-	Policy       Policy   `json:"policy"`
-	SuppressFile string   `json:"suppress_file"`
-	Slack        SlackCfg `json:"slack"`
+	Policy       Policy       `json:"policy"`
+	SuppressFile string       `json:"suppress_file"`
+	Slack        SlackCfg     `json:"slack"`
+	Heartbeat    HeartbeatCfg `json:"heartbeat"`
+}
+
+// HeartbeatCfg は run の完了を外の死活監視に知らせる設定 (docs/adr/0021)。
+type HeartbeatCfg struct {
+	Enabled PyBool `json:"enabled"`
+	URLEnv  string `json:"url_env"`
+	Timeout int    `json:"timeout"`
 }
 
 type Policy struct {

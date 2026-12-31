@@ -1,0 +1,12 @@
+{
+  "_doc": "run が中断したら、失敗の通知に加えて <URL>/fail へ送る",
+  "config": {"notify": {"heartbeat": {"enabled": true}}},
+  "env": {"SBOMOPS_HEARTBEAT_URL": "https://hc.example/ping/DUMMY-check"},
+  "steps": [
+    {"set_version": "1.0"},
+    {"fail": ["trivy-db"]},
+    {"run": {}, "expect": {"rc": 2, "sent": true, "heartbeat": ["fail"],
+                           "failed": "trivy DB を取得できず、前回の DB もない (詳細はログ)",
+                           "log": ["heartbeat 送信 \\(失敗\\)"]}}
+  ]
+}
