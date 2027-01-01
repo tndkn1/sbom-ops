@@ -565,6 +565,34 @@ func TestSpecConfig(t *testing.T) {
 	}
 }
 
+func TestSpecHeartbeat(t *testing.T) {
+	var c struct {
+		Cases []struct {
+			Base string  `json:"base"`
+			OK   *string `json:"ok"`
+			Fail *string `json:"fail"`
+		} `json:"cases"`
+	}
+	loadSpec(t, "cases/heartbeat.json", &c)
+	if len(c.Cases) == 0 {
+		t.Fatal("cases/heartbeat.json にケースがない")
+	}
+	for _, x := range c.Cases {
+		for _, k := range []struct {
+			ok   bool
+			want *string
+		}{{true, x.OK}, {false, x.Fail}} {
+			want := ""
+			if k.want != nil {
+				want = *k.want
+			}
+			if got := heartbeatURL(x.Base, k.ok); got != want {
+				t.Errorf("heartbeatURL(%q, %v) = %q; want %q", x.Base, k.ok, got, want)
+			}
+		}
+	}
+}
+
 // ---------------------------------------------------------------- normalize
 
 func TestSpecNormalize(t *testing.T) {
@@ -912,11 +940,11 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 		t.Setenv(k, v)
 	}
 	var pings []string // heartbeat に送った URL の種類 ("ok" / "fail")
-	hbBase := strings.TrimRight(sc.Env["SBOMOPS_HEARTBEAT_URL"], "/")
+	hbBase := sc.Env["SBOMOPS_HEARTBEAT_URL"]
 	oldHB := heartbeatGet
 	heartbeatGet = func(url string, _ time.Duration) (int, error) {
 		switch url {
-		case hbBase + "/fail":
+		case strings.TrimRight(hbBase, "/") + "/fail":
 			pings = append(pings, "fail")
 		case hbBase:
 			pings = append(pings, "ok")

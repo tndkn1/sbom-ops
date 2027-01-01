@@ -228,6 +228,15 @@ class ConfigSpecTest(unittest.TestCase):
                 os.unlink(f.name)
 
 
+class HeartbeatSpecTest(unittest.TestCase):
+    def test_cases(self):
+        from sbomops.heartbeat import ping_url
+        for x in load("cases/heartbeat.json")["cases"]:
+            with self.subTest(base=x["base"]):
+                self.assertEqual(ping_url(x["base"], True), x["ok"])
+                self.assertEqual(ping_url(x["base"], False), x["fail"])
+
+
 class NormalizeSpecTest(unittest.TestCase):
     def test_cases(self):
         for p in sorted(glob.glob(os.path.join(SPEC, "cases", "normalize", "*.json"))):
@@ -360,7 +369,7 @@ class ScenarioSpecTest(unittest.TestCase):
 
             def fake_get(url, timeout):
                 pings.append("fail" if url == hb_base.rstrip("/") + "/fail" else
-                             "ok" if url == hb_base.rstrip("/") else url)
+                             "ok" if url == hb_base else url)
                 return 200
 
             with mock.patch.dict(os.environ, {"FAKE_STATE": state, **(sc.get("env") or {})}), \

@@ -430,6 +430,17 @@ func validate(m map[string]any) (*Config, error) {
 	if r := str(pol["repeat"]); r != "until_fixed" && r != "once" {
 		errs = append(errs, "notify.policy.repeat は until_fixed / once")
 	}
+	if hb, ok := notify["heartbeat"].(map[string]any); !ok {
+		errs = append(errs, "notify.heartbeat はマップで書いてください")
+	} else {
+		if e, ok := hb["url_env"].(string); !ok || e == "" {
+			errs = append(errs, "notify.heartbeat.url_env は環境変数の名前 (文字列)")
+		}
+		// JSON・YAML の数はどちらも float64 で来る。整数でないもの・真偽値・文字列は受け付けない
+		if t, ok := hb["timeout"].(float64); !ok || t < 1 || t != float64(int64(t)) {
+			errs = append(errs, "notify.heartbeat.timeout は 1 以上の整数 (秒)")
+		}
+	}
 	as := getMap(m, "assess")
 	eng := str(as["engine"])
 	if eng != "claude" && eng != "codex" && eng != "command" {

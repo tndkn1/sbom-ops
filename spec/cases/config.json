@@ -244,6 +244,91 @@
       "want": {
         "host_root": "/"
       }
+    },
+    {
+      "config": {
+        "notify": {
+          "heartbeat": {
+            "url_env": 123
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.heartbeat.url_env は環境変数の名前 (文字列)"
+      ]
+    },
+    {
+      "config": {
+        "notify": {
+          "heartbeat": {
+            "url_env": ""
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.heartbeat.url_env は環境変数の名前 (文字列)"
+      ]
+    },
+    {
+      "yaml": "notify:\n  heartbeat:\n    enabled: true\n    timeout: 10s\n",
+      "errors_contain": [
+        "notify.heartbeat.timeout は 1 以上の整数 (秒)"
+      ]
+    },
+    {
+      "config": {
+        "notify": {
+          "heartbeat": {
+            "timeout": 0
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.heartbeat.timeout は 1 以上の整数 (秒)"
+      ]
+    },
+    {
+      "config": {
+        "notify": {
+          "heartbeat": {
+            "timeout": 2.5
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.heartbeat.timeout は 1 以上の整数 (秒)"
+      ]
+    },
+    {
+      "config": {
+        "notify": {
+          "heartbeat": {
+            "timeout": true
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.heartbeat.timeout は 1 以上の整数 (秒)"
+      ]
+    },
+    {
+      "config": {
+        "notify": {
+          "heartbeat": "on"
+        }
+      },
+      "errors_contain": [
+        "notify.heartbeat はマップで書いてください"
+      ]
+    },
+    {
+      "yaml": "notify:\n  heartbeat:\n    enabled: yes\n    url_env: HC_URL\n    timeout: 5\n",
+      "ok": true,
+      "want": {
+        "notify.heartbeat.enabled": true,
+        "notify.heartbeat.url_env": "HC_URL",
+        "notify.heartbeat.timeout": 5
+      }
     }
   ]
 }

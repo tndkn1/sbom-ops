@@ -2,12 +2,13 @@ package sbomops
 
 // run の完了を外の死活監視に知らせる (docs/adr/0021)。
 //
-// Slack の通知は「何もない日は送らない」ので、通知が来ないことだけでは
+// Slack の通知は「何もない日は送らない」設定にできるので、通知が来ないことだけでは
 // 「指摘がなかった」と「ジョブが止まった」を見分けられない。完了のたびに ping を送り、
 // ping が来なくなったことを外の死活監視 (healthchecks.io 互換) に見張らせる。
 
 import (
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -28,34 +29,49 @@ var heartbeatGet = func(url string, timeout time.Duration) (int, error) {
 	return resp.StatusCode, nil
 }
 
-// PingHeartbeat は成功なら <url>、失敗なら <url>/fail に送る。送れなくても run の結果は変えない。
+// heartbeatURL は送り先の URL。成功は base のまま、失敗はパスの末尾に /fail を足す (クエリは残す)。
+// http(s) で送り先のホストがない URL は "" を返す。
+func heartbeatURL(base string, ok bool) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	if sc := strings.ToLower(u.Scheme); (sc != "http" && sc != "https") || u.Host == "" {
+		return ""
+	}
+	if ok {
+		return base
+	}
+	u.Path = strings.TrimRight(u.Path, "/") + "/fail"
+	if u.RawPath != "" {
+		u.RawPath = strings.TrimRight(u.RawPath, "/") + "/fail"
+	}
+	return u.String()
+}
+
+// PingHeartbeat は run の成否を送る。送れなくても run の結果は変えない。
+// 設定の型は validate で確かめてある。
 func PingHeartbeat(cfg *Config, ok bool) {
 	hb := cfg.Notify.Heartbeat
 	if !hb.Enabled {
 		return
 	}
 	env := hb.URLEnv
-	if env == "" {
-		env = "SBOMOPS_HEARTBEAT_URL"
-	}
 	base := strings.TrimSpace(os.Getenv(env))
 	if base == "" {
 		logWarn("heartbeat の URL がない (環境変数 %s)", env)
 		return
 	}
-	if !strings.HasPrefix(base, "https://") && !strings.HasPrefix(base, "http://") {
+	target := heartbeatURL(base, ok)
+	if target == "" {
 		logWarn("heartbeat の URL が http(s) でない (環境変数 %s)", env)
 		return
 	}
-	url, kind := strings.TrimRight(base, "/"), "成功"
+	kind := "成功"
 	if !ok {
-		url, kind = url+"/fail", "失敗"
+		kind = "失敗"
 	}
-	timeout := hb.Timeout
-	if timeout <= 0 {
-		timeout = 10
-	}
-	status, err := heartbeatGet(url, time.Duration(timeout)*time.Second)
+	status, err := heartbeatGet(target, time.Duration(hb.Timeout)*time.Second)
 	if err != nil {
 		logWarn("heartbeat (%s) を送れない: %s", kind, hideURL(err.Error(), base))
 		return
