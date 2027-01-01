@@ -198,7 +198,9 @@ def validate(cfg: dict) -> None:
         t = hb.get("timeout")
         if isinstance(t, bool) or not isinstance(t, int) or t < 1:
             errs.append("notify.heartbeat.timeout は 1 以上の整数 (秒)")
-        hb["enabled"] = bool(hb.get("enabled"))
+        # 外に送るかを決めるので、ほかの真偽値の設定と違い "false" のような文字列を真にしない
+        if not isinstance(hb.get("enabled"), bool):
+            errs.append("notify.heartbeat.enabled は true / false (引用符なし)")
     if cfg["assess"]["engine"] not in ("claude", "codex", "command"):
         errs.append("assess.engine は claude / codex / command")
     if cfg["assess"]["engine"] == "command" and cfg["assess"]["enabled"] and not cfg["assess"]["command"]:

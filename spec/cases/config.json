@@ -329,6 +329,61 @@
         "notify.heartbeat.url_env": "HC_URL",
         "notify.heartbeat.timeout": 5
       }
+    },
+    {
+      "config": {
+        "notify": {
+          "heartbeat": {
+            "enabled": "false"
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.heartbeat.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "yaml": "notify:\n  heartbeat:\n    enabled: \"false\"\n",
+      "errors_contain": [
+        "notify.heartbeat.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "yaml": "notify:\n  heartbeat:\n    enabled: \"yes\"\n",
+      "errors_contain": [
+        "notify.heartbeat.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "config": {
+        "notify": {
+          "heartbeat": {
+            "enabled": 1
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.heartbeat.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "config": {
+        "notify": {
+          "heartbeat": {
+            "enabled": null
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.heartbeat.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "yaml": "notify:\n  heartbeat:\n    enabled: false\n",
+      "ok": true,
+      "want": {
+        "notify.heartbeat.enabled": false
+      }
     }
   ]
 }

@@ -19,6 +19,8 @@
 
 - `notify.heartbeat` を足す (既定は無効)。有効なら `run` の終わりに、成功 (`ok`・`warn`) は `<URL>`、
   中断 (`failed`) と通知の失敗 (`notify_failed`) は `<URL>/fail` に GET する。Slack に送らない日も送る
+- `enabled` は真偽値 (`true` / `false`) だけを受け付け、`"false"` のような文字列や数は設定エラーにする。
+  ほかの真偽値の設定は Python の真偽判定で読むが (`"no"` は真)、これは外へ送るかを決めるので、無効にしたつもりで送る読み違いを避ける
 - URL は環境変数 (`url_env`、既定 `SBOMOPS_HEARTBEAT_URL`) から読み、`secrets_file` に置ける。http(s) 以外は送らない
 - 形は healthchecks.io の ping API に合わせる (自前で立てた healthchecks や、同じ形を受ける監視でも使える)
 - ping に失敗しても `run` の終了コードと結果は変えない。ログには URL を伏せて出す (0009 と同じ扱い)

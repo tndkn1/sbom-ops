@@ -433,6 +433,10 @@ func validate(m map[string]any) (*Config, error) {
 	if hb, ok := notify["heartbeat"].(map[string]any); !ok {
 		errs = append(errs, "notify.heartbeat はマップで書いてください")
 	} else {
+		// 外に送るかを決めるので、ほかの真偽値の設定と違い "false" のような文字列を真にしない
+		if _, ok := hb["enabled"].(bool); !ok {
+			errs = append(errs, "notify.heartbeat.enabled は true / false (引用符なし)")
+		}
 		if e, ok := hb["url_env"].(string); !ok || e == "" {
 			errs = append(errs, "notify.heartbeat.url_env は環境変数の名前 (文字列)")
 		}
