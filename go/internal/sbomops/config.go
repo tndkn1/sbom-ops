@@ -433,16 +433,23 @@ func validate(m map[string]any) (*Config, error) {
 	if hb, ok := notify["heartbeat"].(map[string]any); !ok {
 		errs = append(errs, "notify.heartbeat はマップで書いてください")
 	} else {
-		// 外に送るかを決めるので、ほかの真偽値の設定と違い "false" のような文字列を真にしない
-		if _, ok := hb["enabled"].(bool); !ok {
-			errs = append(errs, "notify.heartbeat.enabled は true / false (引用符なし)")
-		}
 		if e, ok := hb["url_env"].(string); !ok || e == "" {
 			errs = append(errs, "notify.heartbeat.url_env は環境変数の名前 (文字列)")
 		}
 		// JSON・YAML の数はどちらも float64 で来る。整数でないもの・真偽値・文字列は受け付けない
 		if t, ok := hb["timeout"].(float64); !ok || t < 1 || t != float64(int64(t)) {
 			errs = append(errs, "notify.heartbeat.timeout は 1 以上の整数 (秒)")
+		}
+	}
+	// 外に送るかを決めるので、ほかの真偽値の設定と違い "false" のような文字列を真にしない (docs/adr/0023)
+	for _, x := range []struct {
+		name string
+		v    any
+	}{{"notify.slack", notify["slack"]}, {"notify.heartbeat", notify["heartbeat"]}, {"assess", m["assess"]}} {
+		if c, ok := x.v.(map[string]any); ok {
+			if _, ok := c["enabled"].(bool); !ok {
+				errs = append(errs, x.name+".enabled は true / false (引用符なし)")
+			}
 		}
 	}
 	as := getMap(m, "assess")
