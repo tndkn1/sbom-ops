@@ -69,7 +69,7 @@ DEFAULTS = {
             "repeat": "until_fixed",     # until_fixed | once
             "remind_every": "1d",
             "report_resolved": True,
-            "quiet_when_empty": True,
+            "quiet_when_empty": False,    # 何もない日も「通知対象なし」を送る (docs/adr/0022)
             "notify_reboot_required": True,
             "notify_warnings": True,     # スキャン失敗・SBOM の鮮度・DB の古さ
             "max_items": 30,             # 1通に載せる行数 (超過分は件数だけ)

@@ -56,7 +56,7 @@
         "repeat": "until_fixed",
         "remind_every": "1d",
         "report_resolved": true,
-        "quiet_when_empty": true,
+        "quiet_when_empty": false,
         "notify_reboot_required": true,
         "notify_warnings": true,
         "max_items": 30,

@@ -108,7 +108,7 @@ notify:
     repeat: until_fixed         # until_fixed: パッチ適用まで通知し続ける / once: 新規の時だけ
     remind_every: 1d            # until_fixed の再通知間隔 (7d にすると週1で催促)
     report_resolved: true       # 通知済みのものが解消したら報告
-    quiet_when_empty: true      # 何もない日は送らない
+    quiet_when_empty: false     # true にすると何もない日は送らない (通知が来ない理由を見分けにくくなる)
     notify_reboot_required: true
     notify_warnings: true
     max_items: 30
