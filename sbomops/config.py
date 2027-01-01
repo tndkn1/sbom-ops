@@ -69,7 +69,7 @@ DEFAULTS = {
             "repeat": "until_fixed",     # until_fixed | once
             "remind_every": "1d",
             "report_resolved": True,
-            "quiet_when_empty": True,
+            "quiet_when_empty": False,    # 何もない日も「通知対象なし」を送る (docs/adr/0022)
             "notify_reboot_required": True,
             "notify_warnings": True,     # スキャン失敗・SBOM の鮮度・DB の古さ
             "max_items": 30,             # 1通に載せる行数 (超過分は件数だけ)
@@ -85,6 +85,12 @@ DEFAULTS = {
             "mention": "<!here>",
             "mention_on": ["kev", "critical"],
             "timeout": 20,
+        },
+        # run の完了を外の死活監視 (healthchecks.io 互換) に知らせる (docs/adr/0021)
+        "heartbeat": {
+            "enabled": False,
+            "url_env": "SBOMOPS_HEARTBEAT_URL",  # 成功は <URL>、失敗は <URL>/fail に GET する
+            "timeout": 10,
         },
     },
     "assess": {
@@ -183,6 +189,18 @@ def validate(cfg: dict) -> None:
     pol["min_severity"] = str(pol["min_severity"]).upper()
     if pol["repeat"] not in ("until_fixed", "once"):
         errs.append("notify.policy.repeat は until_fixed / once")
+    hb = cfg["notify"].get("heartbeat")
+    if not isinstance(hb, dict):
+        errs.append("notify.heartbeat はマップで書いてください")
+    else:
+        if not isinstance(hb.get("url_env"), str) or not hb["url_env"]:
+            errs.append("notify.heartbeat.url_env は環境変数の名前 (文字列)")
+        t = hb.get("timeout")
+        if isinstance(t, bool) or not isinstance(t, int) or t < 1:
+            errs.append("notify.heartbeat.timeout は 1 以上の整数 (秒)")
+        # 外に送るかを決めるので、ほかの真偽値の設定と違い "false" のような文字列を真にしない
+        if not isinstance(hb.get("enabled"), bool):
+            errs.append("notify.heartbeat.enabled は true / false (引用符なし)")
     if cfg["assess"]["engine"] not in ("claude", "codex", "command"):
         errs.append("assess.engine は claude / codex / command")
     if cfg["assess"]["engine"] == "command" and cfg["assess"]["enabled"] and not cfg["assess"]["command"]:

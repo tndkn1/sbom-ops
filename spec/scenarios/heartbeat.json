@@ -1,0 +1,12 @@
+{
+  "_doc": "heartbeat を有効にすると、通知の有無にかかわらず run の完了ごとに <URL> へ送る。何もない日 (quiet_when_empty で Slack に送らない日) も送る",
+  "config": {"notify": {"heartbeat": {"enabled": true}}},
+  "env": {"SBOMOPS_HEARTBEAT_URL": "https://hc.example/ping/DUMMY-check/"},
+  "policy": {"repeat": "once"},
+  "steps": [
+    {"set_version": "1.0"},
+    {"run": {}, "expect": {"rc": 0, "sent": true, "items": [["CVE-2099-0001", "new"]], "heartbeat": ["ok"]}},
+    {"run": {"force": true}, "expect": {"rc": 0, "sent": false, "heartbeat": ["ok"],
+                                        "log": ["heartbeat 送信 \\(成功\\)"]}}
+  ]
+}

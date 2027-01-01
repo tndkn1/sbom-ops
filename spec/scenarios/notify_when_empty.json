@@ -1,0 +1,9 @@
+{
+  "_doc": "quiet_when_empty: false (既定) では、新規・再通知・解消・警告のどれもない日も「通知対象なし」を送る",
+  "policy": {"quiet_when_empty": false, "repeat": "once"},
+  "steps": [
+    {"set_version": "1.0"},
+    {"run": {}, "expect": {"rc": 0, "sent": true, "items": [["CVE-2099-0001", "new"]]}},
+    {"run": {"force": true}, "expect": {"rc": 0, "sent": true, "items": [], "resolved": [], "warnings": []}}
+  ]
+}

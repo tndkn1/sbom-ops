@@ -108,7 +108,7 @@ notify:
     repeat: until_fixed         # until_fixed: パッチ適用まで通知し続ける / once: 新規の時だけ
     remind_every: 1d            # until_fixed の再通知間隔 (7d にすると週1で催促)
     report_resolved: true       # 通知済みのものが解消したら報告
-    quiet_when_empty: true      # 何もない日は送らない
+    quiet_when_empty: false     # true にすると何もない日は送らない (通知が来ない理由を見分けにくくなる)
     notify_reboot_required: true
     notify_warnings: true
     max_items: 30
@@ -121,6 +121,12 @@ notify:
     webhook_env: SLACK_WEBHOOK_URL
     mention: "<!here>"
     mention_on: [kev, critical]   # kev / critical / new / any
+  # run の完了を外の死活監視 (healthchecks.io 互換) に知らせる。Slack に送らない日も送るので、
+  # ping が来ないこと = 止まった・届かない、を監視側が知らせてくれる (docs/adr/0021)
+  heartbeat:
+    enabled: false
+    url_env: SBOMOPS_HEARTBEAT_URL   # 成功は <URL>、失敗は <URL>/fail に GET。URL は secrets.env に置く
+    timeout: 10                      # 秒
 
 # ---------------------------------------------------------------- AI による評価 (任意)
 # 通知対象を Claude Code / Codex に評価させ、優先度 (P1-P4) と対処を通知に付ける。

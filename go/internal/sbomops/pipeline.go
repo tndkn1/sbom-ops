@@ -483,6 +483,9 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 			rp := &Report{Host: cfg.HostLabel, Date: started, Failed: failed, Warnings: warnings}
 			attachRunInfo(cfg, rp, nil, tm, skipped, vers)
 			sendReport(cfg, st, rp, o.DryRun)
+			if !o.DryRun {
+				PingHeartbeat(cfg, false)
+			}
 		}
 		return 2, nil
 	}
@@ -558,6 +561,9 @@ func Run(cfg *Config, o RunOptions) (int, error) {
 	}
 	st.FinishRun(rid, ISO(Now()), result, summary)
 	logInfo("完了 result=%s %+v", result, summary)
+	if !o.NoNotify && !o.DryRun {
+		PingHeartbeat(cfg, errs == 0)
+	}
 	if errs > 0 {
 		return 1, nil
 	}

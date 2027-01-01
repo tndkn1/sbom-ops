@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 var specDir = func() string {
@@ -564,6 +565,34 @@ func TestSpecConfig(t *testing.T) {
 	}
 }
 
+func TestSpecHeartbeat(t *testing.T) {
+	var c struct {
+		Cases []struct {
+			Base string  `json:"base"`
+			OK   *string `json:"ok"`
+			Fail *string `json:"fail"`
+		} `json:"cases"`
+	}
+	loadSpec(t, "cases/heartbeat.json", &c)
+	if len(c.Cases) == 0 {
+		t.Fatal("cases/heartbeat.json にケースがない")
+	}
+	for _, x := range c.Cases {
+		for _, k := range []struct {
+			ok   bool
+			want *string
+		}{{true, x.OK}, {false, x.Fail}} {
+			want := ""
+			if k.want != nil {
+				want = *k.want
+			}
+			if got := heartbeatURL(x.Base, k.ok); got != want {
+				t.Errorf("heartbeatURL(%q, %v) = %q; want %q", x.Base, k.ok, got, want)
+			}
+		}
+	}
+}
+
 // ---------------------------------------------------------------- normalize
 
 func TestSpecNormalize(t *testing.T) {
@@ -814,11 +843,12 @@ func TestSpecReport(t *testing.T) {
 // ---------------------------------------------------------------- シナリオ
 
 type scenario struct {
-	Config map[string]any   `json:"config"`
-	Policy map[string]any   `json:"policy"`
-	Steps  []map[string]any `json:"steps"`
-	Files  any              `json:"files"`
-	Dirs   []string         `json:"dirs"`
+	Env    map[string]string `json:"env"`
+	Config map[string]any    `json:"config"`
+	Policy map[string]any    `json:"policy"`
+	Steps  []map[string]any  `json:"steps"`
+	Files  any               `json:"files"`
+	Dirs   []string          `json:"dirs"`
 }
 
 func substMap(v any, m [][2]string) any {
@@ -906,6 +936,24 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for k, v := range sc.Env {
+		t.Setenv(k, v)
+	}
+	var pings []string // heartbeat に送った URL の種類 ("ok" / "fail")
+	hbBase := sc.Env["SBOMOPS_HEARTBEAT_URL"]
+	oldHB := heartbeatGet
+	heartbeatGet = func(url string, _ time.Duration) (int, error) {
+		switch url {
+		case strings.TrimRight(hbBase, "/") + "/fail":
+			pings = append(pings, "fail")
+		case hbBase:
+			pings = append(pings, "ok")
+		default:
+			pings = append(pings, url)
+		}
+		return 200, nil
+	}
+	defer func() { heartbeatGet = oldHB }()
 	var sent []*Report
 	oldB := buildNotifiers
 	buildNotifiers = func(cfg *Config) []Notifier { return []Notifier{capture{&sent, cfg.Notify.Policy}} }
@@ -943,7 +991,7 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 			st.Close()
 		case step["run"] != nil:
 			r := step["run"].(map[string]any)
-			before := len(sent)
+			before, pingsBefore := len(sent), len(pings)
 			var logs bytes.Buffer
 			savedLog := logger
 			logger = log.New(io.MultiWriter(&logs, savedLog.Writer()), "", 0)
@@ -961,6 +1009,12 @@ func runScenario(t *testing.T, base map[string]any, sc scenario) {
 				}
 			}
 			checkExpect(t, ctx, exp, rc, sent[before:])
+			if want, ok := exp["heartbeat"]; ok {
+				got := append([]string{}, pings[pingsBefore:]...)
+				if w := strList(want); fmt.Sprint(got) != fmt.Sprint(w) {
+					t.Errorf("%s: heartbeat = %v; want %v", ctx, got, w)
+				}
+			}
 			if want, ok := exp["sbom_dirs"].(float64); ok {
 				st, err := OpenDataStore(cfg)
 				if err != nil {

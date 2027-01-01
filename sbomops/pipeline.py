@@ -9,7 +9,7 @@ import shutil
 import time
 import traceback
 
-from . import host, match, notify, policy, scan, targets, versions
+from . import heartbeat, host, match, notify, policy, scan, targets, versions
 from .enrich import Enricher
 from .store import Store
 from .util import fmt_duration, fmt_utc, iso, log, now, parse_duration, parse_iso, strip_urls
@@ -233,7 +233,7 @@ def send(cfg: dict, st: Store, rp: notify.Report, dry_run: bool) -> int:
     pol = cfg["notify"]["policy"]
     rp.items.sort(key=lambda x: policy.sort_key(x[0], rp.assess))
     rp.resolved.sort(key=lambda r: policy.sort_key(r))
-    if rp.empty() and pol.get("quiet_when_empty", True) and not dry_run:
+    if rp.empty() and pol.get("quiet_when_empty", False) and not dry_run:
         log.info("通知対象なし (quiet_when_empty のため送信しない)")
         return 0
     ns = notify.build(cfg)
@@ -347,6 +347,8 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
         result = "ok" if not errs and not rp.warnings else ("notify_failed" if errs else "warn")
         st.finish_run(rid, iso(now()), result, summary)
         log.info("完了 result=%s %s", result, summary)
+        if not (no_notify or dry_run):
+            heartbeat.ping(cfg, not errs)
         return 1 if errs else 0
     except Exception as e:
         log.error("run 失敗\n%s", strip_urls(traceback.format_exc()))
@@ -359,6 +361,8 @@ def run(cfg: dict, *, only=None, force=False, no_scan=False, no_notify=False, dr
                 send(cfg, st, rp, dry_run)
             except Exception:  # noqa: BLE001
                 log.exception("失敗通知も送れなかった")
+            if not dry_run:
+                heartbeat.ping(cfg, False)
         return 2
     finally:
         st.close()

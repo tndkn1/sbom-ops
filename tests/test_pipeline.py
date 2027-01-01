@@ -33,7 +33,7 @@ class PipelineTest(unittest.TestCase):
             "enrich": {"kev": False, "epss": False},
             "noise": {"distro_owned": False},
             "notify": {"suppress_file": os.path.join(d, "accepted.tsv"),
-                       "policy": {"notify_reboot_required": False}},
+                       "policy": {"notify_reboot_required": False, "quiet_when_empty": True}},
             "targets": [{"id": "app", "type": "dir", "path": os.path.join(d, "app"), "every": "1d"}],
         }
         self.sent = []

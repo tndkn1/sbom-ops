@@ -1,0 +1,14 @@
+{
+  "_doc": "heartbeat の送り先。成功は URL のまま、失敗はパスの末尾に /fail を足す (クエリ・フラグメントは残す)。http(s) でない・ホストがない URL は null (送らない)",
+  "cases": [
+    {"base": "https://hc.example/ping/abc", "ok": "https://hc.example/ping/abc", "fail": "https://hc.example/ping/abc/fail"},
+    {"base": "https://hc.example/ping/abc/", "ok": "https://hc.example/ping/abc/", "fail": "https://hc.example/ping/abc/fail"},
+    {"base": "https://hc.example/id?key=value", "ok": "https://hc.example/id?key=value", "fail": "https://hc.example/id/fail?key=value"},
+    {"base": "https://hc.example/id/?a=1&b=2", "ok": "https://hc.example/id/?a=1&b=2", "fail": "https://hc.example/id/fail?a=1&b=2"},
+    {"base": "http://10.0.0.5:8000/ping/abc", "ok": "http://10.0.0.5:8000/ping/abc", "fail": "http://10.0.0.5:8000/ping/abc/fail"},
+    {"base": "https://hc.example", "ok": "https://hc.example", "fail": "https://hc.example/fail"},
+    {"base": "file:///etc/passwd", "ok": null, "fail": null},
+    {"base": "https:///no-host", "ok": null, "fail": null},
+    {"base": "hc.example/ping/abc", "ok": null, "fail": null}
+  ]
+}

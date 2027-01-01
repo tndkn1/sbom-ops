@@ -1,0 +1,10 @@
+{
+  "_doc": "heartbeat.enabled: false (真偽値) なら、URL の環境変数があっても送らない",
+  "config": {"notify": {"heartbeat": {"enabled": false}}},
+  "env": {"SBOMOPS_HEARTBEAT_URL": "https://hc.example/ping/DUMMY-check"},
+  "steps": [
+    {"set_version": "1.0"},
+    {"run": {}, "expect": {"rc": 0, "sent": true, "heartbeat": []}},
+    {"run": {"force": true}, "expect": {"rc": 0, "sent": false, "heartbeat": []}}
+  ]
+}

@@ -6,7 +6,7 @@
   "enrich": {"kev": false, "epss": false},
   "noise": {"distro_owned": false},
   "notify": {"suppress_file": "{dir}/accepted.tsv",
-             "policy": {"notify_reboot_required": false},
+             "policy": {"notify_reboot_required": false, "quiet_when_empty": true},
              "slack": {"enabled": true}},
   "targets": [{"id": "app", "type": "dir", "path": "{dir}/app", "every": "1d"}]
 }

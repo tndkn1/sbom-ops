@@ -51,3 +51,5 @@ sbomops で下した設計上の判断を、1 件 1 ファイルで残す。コ�
 | [0018](0018-utc-internally-jst-in-slack.md) | 内部の時刻は UTC だけで扱い、Slack の通知にだけ日本時間を併記する | 採用 |
 | [0019](0019-notify-new-release-only.md) | sbomops の新しいリリースは知らせるだけにし、自動では更新しない | 採用 |
 | [0020](0020-markdown-report-from-saved-state.md) | SBOM と検出の一覧は、保存済みの結果から Markdown で標準出力に出す | 採用 |
+| [0021](0021-heartbeat-to-external-monitor.md) | run の完了を外の死活監視に ping し、止まったことは監視側に知らせてもらう | 採用 |
+| [0022](0022-notify-when-empty-by-default.md) | 何もない日も「通知対象なし」を送るのを既定にする | 採用 |

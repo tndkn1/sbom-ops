@@ -5,6 +5,7 @@ Python 版は `tests/test_spec.py`、Go 版は `go/internal/sbomops/spec_test.go
 
 - `base_config` (`_base.json`) に各シナリオの `config` を重ねる。`policy` は `notify.policy` に重ねる
 - 文字列中の `{dir}` は一時ディレクトリ、`{dirname}` はその単位名用の形 (`safe_name(dir.strip("/"))`)、`{fake}` は偽ツールのディレクトリ、`{today+N}` / `{today-N}` は日付に置き換える
+- `env` (`{名前: 値}`) は、シナリオのあいだ環境変数に足す (heartbeat の URL など)
 - `files` (`{相対パス: 中身}`) と `dirs` (`[相対パス]`) は、設定を読む前に一時ディレクトリの下に作る
 - steps:
   - `{"set_version": "1.0"}` 偽 syft が SBOM に書く example パッケージの版 (1.0 なら脆弱、1.1 なら解消)
@@ -24,5 +25,6 @@ Python 版は `tests/test_spec.py`、Go 版は `go/internal/sbomops/spec_test.go
     - `sbom_dirs` 状態 DB の単位が使う SBOM の保存先の数 (単位どうしで上書きし合わないこと)
     - `timings` 対象ごとの {unit, syft: ok|failed|null, syft_skip_prefix, trivy: ok|failed|null}。`[]` は載せないこと
     - `log` 実行ログに含まれるべき正規表現 (Python と Go の両方で使える書き方にする)
+    - `heartbeat` heartbeat に送ったものの全体 (`"ok"` は `<URL>`、`"fail"` は `<URL>/fail`)。`[]` は送らないこと
     - `versions` 通知に載せた版の全体。sbomops 自身の行は実装ごとに違うので `sbomops: *` と書く。`[]` は載せないこと
 - どのシナリオでも、Slack のペイロードに `DUMMY` が含まれないことを確かめる (エラーの詳細を通知に載せない)

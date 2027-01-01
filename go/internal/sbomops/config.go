@@ -117,9 +117,17 @@ type NoiseCfg struct {
 }
 
 type NotifyCfg struct {
-	Policy       Policy   `json:"policy"`
-	SuppressFile string   `json:"suppress_file"`
-	Slack        SlackCfg `json:"slack"`
+	Policy       Policy       `json:"policy"`
+	SuppressFile string       `json:"suppress_file"`
+	Slack        SlackCfg     `json:"slack"`
+	Heartbeat    HeartbeatCfg `json:"heartbeat"`
+}
+
+// HeartbeatCfg は run の完了を外の死活監視に知らせる設定 (docs/adr/0021)。
+type HeartbeatCfg struct {
+	Enabled PyBool `json:"enabled"`
+	URLEnv  string `json:"url_env"`
+	Timeout int    `json:"timeout"`
 }
 
 type Policy struct {
@@ -421,6 +429,21 @@ func validate(m map[string]any) (*Config, error) {
 	pol["min_severity"] = sev
 	if r := str(pol["repeat"]); r != "until_fixed" && r != "once" {
 		errs = append(errs, "notify.policy.repeat は until_fixed / once")
+	}
+	if hb, ok := notify["heartbeat"].(map[string]any); !ok {
+		errs = append(errs, "notify.heartbeat はマップで書いてください")
+	} else {
+		// 外に送るかを決めるので、ほかの真偽値の設定と違い "false" のような文字列を真にしない
+		if _, ok := hb["enabled"].(bool); !ok {
+			errs = append(errs, "notify.heartbeat.enabled は true / false (引用符なし)")
+		}
+		if e, ok := hb["url_env"].(string); !ok || e == "" {
+			errs = append(errs, "notify.heartbeat.url_env は環境変数の名前 (文字列)")
+		}
+		// JSON・YAML の数はどちらも float64 で来る。整数でないもの・真偽値・文字列は受け付けない
+		if t, ok := hb["timeout"].(float64); !ok || t < 1 || t != float64(int64(t)) {
+			errs = append(errs, "notify.heartbeat.timeout は 1 以上の整数 (秒)")
+		}
 	}
 	as := getMap(m, "assess")
 	eng := str(as["engine"])
