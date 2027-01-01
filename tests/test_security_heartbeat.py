@@ -20,6 +20,18 @@ class HeartbeatSecurity(unittest.TestCase):
             heartbeat.ping(cfg(), False)   # 例外を外に出さない
         self.assertNotIn("SECRET", "\n".join(logs.output))
 
+    def test_error_hides_fail_url_with_query(self):
+        # 失敗の送り先は /id/fail?key=... で、元の URL を部分文字列として含まない
+        base = "https://hc.example/SECRET-uuid?key=SECRET-key"
+        for target in ("https://hc.example/SECRET-uuid/fail?key=SECRET-key",
+                       "hc.example/SECRET-uuid/fail?key=SECRET-key", "/SECRET-uuid/fail?key=SECRET-key"):
+            with self.subTest(target=target), \
+                    mock.patch.dict(os.environ, {"SBOMOPS_HEARTBEAT_URL": base}), \
+                    mock.patch("sbomops.heartbeat._get", side_effect=OSError(f"bad URL '{target}' (refused)")), \
+                    self.assertLogs("sbomops", "WARNING") as logs:
+                heartbeat.ping(cfg(), False)
+            self.assertNotIn("SECRET", "\n".join(logs.output))
+
     def test_status(self):
         with mock.patch.dict(os.environ, {"SBOMOPS_HEARTBEAT_URL": URL}), \
                 mock.patch("sbomops.heartbeat._get", return_value=404), \

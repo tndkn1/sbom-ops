@@ -52,7 +52,8 @@ def ping(cfg: dict, ok: bool) -> None:
     try:
         status = _get(url, hb["timeout"])
     except Exception as e:  # noqa: BLE001
-        log.warning("heartbeat (%s) を送れない: %s", kind, hide_url(str(e), base))
+        # 失敗の送り先は base を含むとは限らない (クエリの前に /fail が入る) ので、両方を伏せる
+        log.warning("heartbeat (%s) を送れない: %s", kind, hide_url(hide_url(str(e), url), base))
         return
     if status // 100 != 2:
         log.warning("heartbeat (%s) の応答: %s", kind, status)

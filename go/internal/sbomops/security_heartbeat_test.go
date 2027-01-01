@@ -35,6 +35,22 @@ func TestHeartbeatErrorHidesURL(t *testing.T) {
 	}
 }
 
+// 失敗の送り先は /id/fail?key=... で、元の URL を部分文字列として含まない。
+func TestHeartbeatErrorHidesFailURLWithQuery(t *testing.T) {
+	for _, target := range []string{
+		"https://hc.example/SECRET-uuid/fail?key=SECRET-key",
+		"hc.example/SECRET-uuid/fail?key=SECRET-key",
+		"/SECRET-uuid/fail?key=SECRET-key",
+	} {
+		logs, _ := captureHeartbeat(t, "https://hc.example/SECRET-uuid?key=SECRET-key", func(string, time.Duration) (int, error) {
+			return 0, errors.New("bad URL '" + target + "' (refused)")
+		}, false)
+		if strings.Contains(logs, "SECRET") || !strings.Contains(logs, "WARNING") {
+			t.Errorf("%s: %s", target, logs)
+		}
+	}
+}
+
 func TestHeartbeatStatus(t *testing.T) {
 	logs, _ := captureHeartbeat(t, hbSecretURL, func(string, time.Duration) (int, error) { return 404, nil }, true)
 	if !strings.Contains(logs, "404") || strings.Contains(logs, "SECRET") {

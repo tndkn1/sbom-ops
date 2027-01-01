@@ -73,7 +73,8 @@ func PingHeartbeat(cfg *Config, ok bool) {
 	}
 	status, err := heartbeatGet(target, time.Duration(hb.Timeout)*time.Second)
 	if err != nil {
-		logWarn("heartbeat (%s) を送れない: %s", kind, hideURL(err.Error(), base))
+		// 失敗の送り先は base を含むとは限らない (クエリの前に /fail が入る) ので、両方を伏せる
+		logWarn("heartbeat (%s) を送れない: %s", kind, hideURL(hideURL(err.Error(), target), base))
 		return
 	}
 	if status/100 != 2 {
