@@ -384,6 +384,95 @@
       "want": {
         "notify.heartbeat.enabled": false
       }
+    },
+    {
+      "config": {
+        "notify": {
+          "slack": {
+            "enabled": "false"
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.slack.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "config": {
+        "assess": {
+          "enabled": "false"
+        }
+      },
+      "errors_contain": [
+        "assess.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "config": {
+        "notify": {
+          "slack": {
+            "enabled": 1
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.slack.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "config": {
+        "assess": {
+          "enabled": 1
+        }
+      },
+      "errors_contain": [
+        "assess.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "config": {
+        "notify": {
+          "slack": {
+            "enabled": null
+          }
+        }
+      },
+      "errors_contain": [
+        "notify.slack.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "config": {
+        "assess": {
+          "enabled": null
+        }
+      },
+      "errors_contain": [
+        "assess.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "yaml": "notify:\n  slack:\n    enabled: \"no\"\nassess:\n  enabled: \"no\"\n",
+      "errors_contain": [
+        "notify.slack.enabled は true / false (引用符なし)",
+        "assess.enabled は true / false (引用符なし)"
+      ]
+    },
+    {
+      "yaml": "notify:\n  slack:\n    enabled: no\nassess:\n  enabled: no\n",
+      "ok": true,
+      "want": {
+        "notify.slack.enabled": false,
+        "assess.enabled": false
+      }
+    },
+    {
+      "yaml": "notify:\n  slack:\n    enabled: true\nassess:\n  enabled: true\n",
+      "ok": true,
+      "want": {
+        "notify.slack.enabled": true,
+        "assess.enabled": true
+      }
     }
   ]
 }
