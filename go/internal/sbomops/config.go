@@ -20,7 +20,9 @@ type specDefaults struct {
 	Target         map[string]any `json:"target"`
 	Severities     []string       `json:"severities"`
 	SystemExcludes []string       `json:"system_excludes"`
-	SearchPaths    []string       `json:"search_paths"`
+	// ToolCacheExcludes は exclude_tool_caches: true のとき dir の単位すべてで外すもの (docs/adr/0024)
+	ToolCacheExcludes []string `json:"tool_cache_excludes"`
+	SearchPaths       []string `json:"search_paths"`
 }
 
 var defaults = func() specDefaults {
@@ -34,28 +36,33 @@ var defaults = func() specDefaults {
 var (
 	Severities     = defaults.Severities
 	SystemExcludes = defaults.SystemExcludes
-	SearchPaths    = defaults.SearchPaths
-	targetTypes    = []string{"os-packages", "dir", "image", "running-images"}
+	// ToolCacheExcludes はツールが取り直す置き場のうち、実行されるコードを含まないもの
+	ToolCacheExcludes = defaults.ToolCacheExcludes
+	SearchPaths       = defaults.SearchPaths
+	targetTypes       = []string{"os-packages", "dir", "image", "running-images"}
 )
 
 // ---------------------------------------------------------------- 型
 
 type Config struct {
-	HostLabel   string    `json:"host_label"`
-	HostRoot    string    `json:"host_root"`
-	DataDir     string    `json:"data_dir"`
-	SecretsFile string    `json:"secrets_file"`
-	Tools       Tools     `json:"tools"`
-	Resources   Resources `json:"resources"`
-	Run         RunCfg    `json:"run"`
-	Targets     []Target  `json:"targets"`
-	Trivy       TrivyCfg  `json:"trivy"`
-	Enrich      EnrichCfg `json:"enrich"`
-	Noise       NoiseCfg  `json:"noise"`
-	Notify      NotifyCfg `json:"notify"`
-	Assess      AssessCfg `json:"assess"`
-	Retention   Retention `json:"retention"`
-	Path        string    `json:"-"`
+	HostLabel   string `json:"host_label"`
+	HostRoot    string `json:"host_root"`
+	DataDir     string `json:"data_dir"`
+	SecretsFile string `json:"secrets_file"`
+	// Exclude は dir の単位すべてで外すパス (各 target の exclude に足す)
+	Exclude           []string  `json:"exclude"`
+	ExcludeToolCaches PyBool    `json:"exclude_tool_caches"`
+	Tools             Tools     `json:"tools"`
+	Resources         Resources `json:"resources"`
+	Run               RunCfg    `json:"run"`
+	Targets           []Target  `json:"targets"`
+	Trivy             TrivyCfg  `json:"trivy"`
+	Enrich            EnrichCfg `json:"enrich"`
+	Noise             NoiseCfg  `json:"noise"`
+	Notify            NotifyCfg `json:"notify"`
+	Assess            AssessCfg `json:"assess"`
+	Retention         Retention `json:"retention"`
+	Path              string    `json:"-"`
 }
 
 type Tools struct {
@@ -474,6 +481,10 @@ func validate(m map[string]any) (*Config, error) {
 		errs = append(errs, durErr.Error())
 	}
 
+	if !isStrList(m["exclude"]) {
+		errs = append(errs, `exclude は文字列のリスト (例: ["**/.cache/**"])`)
+	}
+
 	ids := map[string]bool{}
 	var targets []any
 	tl, _ := m["targets"].([]any)
@@ -499,6 +510,9 @@ func validate(m map[string]any) (*Config, error) {
 		}
 		if tp == "dir" && !(truthy(t["path"]) || truthy(t["path_glob"])) {
 			errs = append(errs, fmt.Sprintf("targets[%s]: dir には path か path_glob が必要", tid))
+		}
+		if !isStrList(t["exclude"]) {
+			errs = append(errs, fmt.Sprintf("targets[%s]: exclude は文字列のリスト", tid))
 		}
 		if tp == "image" && !truthy(t["ref"]) {
 			errs = append(errs, fmt.Sprintf("targets[%s]: image には ref が必要", tid))
@@ -533,6 +547,20 @@ func validate(m map[string]any) (*Config, error) {
 		return nil, &ConfigError{"設定エラー: " + err.Error()}
 	}
 	return &cfg, nil
+}
+
+// isStrList は YAML / JSON から読んだ値が文字列のリストかどうか。
+func isStrList(v any) bool {
+	l, ok := v.([]any)
+	if !ok {
+		return false
+	}
+	for _, x := range l {
+		if _, ok := x.(string); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func contains(l []string, s string) bool {

@@ -5,6 +5,7 @@ from collections import Counter
 import fnmatch
 import glob
 import os
+import re
 from dataclasses import dataclass, field
 
 from . import host
@@ -30,12 +31,25 @@ class Unit:
 
 
 def _excludes(root: str, patterns: list[str]) -> list[str]:
-    """絶対パスの除外を syft の書式 (./rel/**) にする。root の外のものは捨てる"""
+    """除外を syft の書式 (./rel/** など、単位の root からの相対) にする。
+
+    - ./ で始まるもの: root からの相対。そのまま
+    - ** で始まるもの: root の下のどこでも。そのまま渡し、加えて root の末尾がパターンの先頭に当たる分も足す
+      (**/.codex/.tmp/** は root が ~/.codex の単位では ./.tmp/** になる。syft は ** も root の下に付けて比べるため)
+    - / で始まるもの: ホスト上の絶対パス (glob 可)。root の下に当たる部分を相対にする。root の外と、
+      root そのもの・その上を指すものは捨てる (単位ごと外すのは skip)
+    - それ以外: root からの相対 (./ を付ける)
+    glob の文字を含まない結果には /** を付けて、その下をまとめて外す"""
     out = []
     root = root.rstrip("/") or "/"
+    rsegs = [x for x in root.split("/") if x]
     for p in patterns:
-        if p.startswith("./") or p.startswith("**"):
+        if p.startswith("./"):
             out.append(p)
+            continue
+        if p.startswith("**"):
+            out.append(p)
+            out += [_rel(r) for r in _tail_matches(rsegs, p)]
             continue
         if not p.startswith("/"):
             out.append("./" + p)
@@ -44,11 +58,43 @@ def _excludes(root: str, patterns: list[str]) -> list[str]:
             rel = p.lstrip("/")
         elif p == root or p.startswith(root + "/"):
             rel = p[len(root) + 1:]
+        elif _GLOB.search(p):
+            rel = _under(rsegs, [x for x in p.split("/") if x])
         else:
             continue
-        if not rel:
-            continue
-        out.append(f"./{rel}" if any(c in rel for c in "*?[") else f"./{rel}/**")
+        if rel:
+            out.append(_rel(rel))
+    return out
+
+
+_GLOB = re.compile(r"[*?\[]")
+
+
+def _rel(rel: str) -> str:
+    return f"./{rel}" if _GLOB.search(rel) else f"./{rel}/**"
+
+
+def _under(rsegs: list[str], psegs: list[str]) -> str:
+    """絶対パスの glob (要素に分けたもの) のうち、root より下に当たる部分。当たらなければ空"""
+    for i, r in enumerate(rsegs):
+        if i >= len(psegs):
+            return ""                       # root の上を指す
+        if psegs[i] == "**":
+            return "/".join(psegs[i:])       # ここから下はどこでも
+        if not fnmatch.fnmatchcase(r, psegs[i]):
+            return ""
+    return "/".join(psegs[len(rsegs):])
+
+
+def _tail_matches(rsegs: list[str], p: str) -> list[str]:
+    """**/a/b/... の a/b/... の先頭が root の末尾の要素に当たるとき、その続き (root からの相対) を返す"""
+    psegs = [x for x in p.split("/") if x][1:]
+    out = []
+    for k in range(1, min(len(rsegs), len(psegs) - 1) + 1):
+        if "**" in psegs[:k]:
+            break
+        if all(fnmatch.fnmatchcase(r, s) for r, s in zip(rsegs[-k:], psegs[:k])):
+            out.append("/".join(psegs[k:]))
     return out
 
 
@@ -57,7 +103,7 @@ def expand(cfg: dict, with_images: bool = True,
     """(単位の一覧, 展開に失敗した target id) を返す。失敗した target の既存の単位は解消扱いにしない。
     skipped を渡すと、調査対象から外したものを (名前, 理由) で追加する"""
     skipped = [] if skipped is None else skipped
-    from .config import SYSTEM_EXCLUDES
+    from .config import SYSTEM_EXCLUDES, TOOL_CACHE_EXCLUDES
     res = cfg["resources"]
     units: list[Unit] = []
     failed: set[str] = set()
@@ -96,8 +142,12 @@ def expand(cfg: dict, with_images: bool = True,
                     skipped.append((f"{t['id']}: {p}", "パスがない"))
                     continue
                 uid = f"{t['id']}:{name}" if multi else t["id"]
-                # sbomops 自身のデータ (SBOM ファイル) を syft の sbom-cataloger が読まないように外す
-                ex = list(t["exclude"]) + ["./**/.git/**", cfg["data_dir"]]
+                # 除外の順: target の exclude → 全体の exclude → ツールの置き場 → .git と sbomops 自身のデータ
+                # (SBOM ファイルを syft の sbom-cataloger が読まないように) → root が / ならシステムの領域
+                ex = list(t["exclude"]) + list(cfg["exclude"])
+                if cfg["exclude_tool_caches"]:
+                    ex += TOOL_CACHE_EXCLUDES
+                ex += ["./**/.git/**", cfg["data_dir"]]
                 if p.rstrip("/") in ("", "/"):
                     ex += SYSTEM_EXCLUDES
                 units.append(Unit(uid, t["id"], tp, f"dir:{p}", p, every, maxrt, mem,

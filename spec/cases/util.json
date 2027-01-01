@@ -69,7 +69,14 @@
   "excludes": [
     ["/", ["/proc", "/var/lib/docker"], ["./proc/**", "./var/lib/docker/**"]],
     ["/opt", ["/opt/big", "/usr", "./x/**", "*.iso"], ["./big/**", "./x/**", "./*.iso"]],
-    ["/opt/", ["/opt", "/opt/a*", "**/.git/**", "rel/dir"], ["./a*", "**/.git/**", "./rel/dir"]]
+    ["/opt/", ["/opt", "/opt/a*", "**/.git/**", "rel/dir"], ["./a*", "**/.git/**", "./rel/dir"]],
+    ["/home/a/.codex", ["**/.codex/.tmp/**", "**/.claude/plugins/marketplaces/**"],
+     ["**/.codex/.tmp/**", "./.tmp/**", "**/.claude/plugins/marketplaces/**"]],
+    ["/home/a/.claude/plugins", ["**/.codex/.tmp/**", "**/.claude/plugins/marketplaces/**"],
+     ["**/.codex/.tmp/**", "**/.claude/plugins/marketplaces/**", "./marketplaces/**"]],
+    ["/home/a", ["**/.codex/.tmp/**", "**/*/x/**"], ["**/.codex/.tmp/**", "**/*/x/**", "./x/**"]],
+    ["/home/a/.codex", ["/home/*/.codex/.tmp", "/home/**/node_modules", "/home/*", "/home/*/.codex", "/home/*/.claude/x", "/opt/*"],
+     ["./.tmp/**", "./**/node_modules"]]
   ],
   "slack_jst": [
     ["trivy DB: v2 / 作成 2026-12-15 13:08 UTC / 取得 2026-12-15 18:00 UTC",

@@ -7,6 +7,10 @@
 data_dir: /var/lib/sbomops
 secrets_file: /etc/sbomops/secrets.env   # SLACK_WEBHOOK_URL=... (0600)
 
+# dir の単位すべてで外すパス (各 target の exclude に足す)。書き方と、外す段の全体は README の「調べないものの決まり方」
+# exclude: ["**/node_modules/.cache/**"]
+# exclude_tool_caches: true     # Codex / Claude Code のプラグイン一覧の複製など、ツールが取り直す置き場を外す (既定)
+
 # tools:
 #   syft: /usr/bin/syft         # 既定: /opt/sbomops/bin → PATH の順に探す
 #   trivy: /usr/bin/trivy
@@ -36,6 +40,7 @@ run:
 # path_glob の展開から外すものは skip (glob のリスト)。SBOM ファイルを含むディレクトリは外すこと
 #   (syft は見つけた SBOM ファイルの中身もパッケージとして読む)
 # 共通: every (周期)、max_runtime (1 単位の上限時間)、mem_max、exclude、syft_args、enabled
+# skip は単位ごと外す (通知の「調査対象外」に出る)。exclude は単位の中のパスを syft に読ませない (通知には出ない)
 targets:
   - id: os
     type: os-packages
@@ -64,6 +69,14 @@ targets:
     exclude: ["./share/Trash/**", "./**/.cache/**"]
     syft_args: [--select-catalogers, +javascript-package-cataloger]   # グローバル npm を拾う
     every: 7d
+
+  # ホームの隠しディレクトリを 1 つずつ単位にする例。キャッシュは単位ごと skip し、ツールの中の不要な場所は exclude で外す
+  # - id: home
+  #   type: dir
+  #   path_glob: ["/home/*/.*", "/root/.*"]
+  #   skip: ["*/.cache", "*/.npm"]
+  #   exclude: ["/home/*/.codex/plugins/cache/*/*/*/skills/*/templates"]   # 例: プラグイン同梱のひな形だけ外す
+  #   every: 7d
 
   # - id: projects
   #   type: dir

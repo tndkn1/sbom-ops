@@ -189,10 +189,50 @@ targets:
   - {id: containers, type: running-images, every: 7d}   # イメージ ID が変われば周期前でも作り直す
 ```
 
-- 1 単位の syft が重い (時間切れ・メモリ超過) なら、`path_glob` で細かく分けるか `exclude` を足す
+- 1 単位の syft が重い (時間切れ・メモリ超過) なら、`path_glob` で細かく分けるか `exclude` を足す (次の「調べないものの決まり方」)
 - `sbomops status` の `sec` と `RSS` 列で単位ごとの負荷が分かる
 - `scan_budget` を超えた単位は翌日に回る。毎日あふれるなら `every` を延ばす
 - 単位を設定から外す (またはコンテナを止める) と、その単位の検出は解消扱いになる
+
+## 調べないものの決まり方
+
+外す場所は 5 段あり、上ほど早く (syft が読む前に) 外れる。下の 2 段は調べたうえで通知しないだけ。
+
+| 段 | 書く場所 | 何を外すか | 通知の「調査対象外」 |
+|---|---|---|---|
+| 1. `skip` | `targets[].skip` (glob のリスト) | `path` / `path_glob` から展開したディレクトリを**単位ごと** | 出る (`skip に一致`) |
+| 2. `exclude` | `targets[].exclude` と、全体の `exclude` | 単位の**中の**パス。syft に `--exclude` で渡す | 出ない |
+| 3. 既定の除外 | コードに固定 (下の表)。全体の `exclude_tool_caches: false` でツールの置き場だけ外せる | 同上 | 出ない |
+| 4. `noise` | `noise.paths` (glob) ほか | 見つかった検出をノイズに分類する (状態 DB には残る) | 出ない。`findings --all` で見える |
+| 5. 受容リスト | `/etc/sbomops/accepted.tsv` | 脆弱性 ID・単位・パッケージを期限付きで受容 | 出ない。期限切れは警告 |
+
+既定の除外 (3) は次のとおり。`dir` の単位すべてに付く。
+
+- `./**/.git/**` と `data_dir` (sbomops 自身の SBOM ファイルを syft が読まないように)
+- root が `/` の単位だけ: `/proc` `/sys` `/dev` `/run` `/tmp` `/var/tmp` `/var/cache` `/var/log` `/var/lib/docker` など
+  (`sbomops/config.py` の `SYSTEM_EXCLUDES`)
+- `exclude_tool_caches: true` (既定) のとき、ツールが取り直す置き場のうち実行されるコードを含まないもの
+  (`TOOL_CACHE_EXCLUDES`、docs/adr/0024):
+  - `**/.codex/.tmp/**`: Codex が起動時に同期する公式プラグイン一覧の複製。Codex が読み込むのは `~/.codex/plugins/cache/`
+  - `**/.claude/plugins/marketplaces/**`: Claude Code のマーケットプレイスの複製。読み込むのは `~/.claude/plugins/cache/`
+  - `**/.claude/plugins/.trash/**`: Claude Code が claude.ai との同期で外したプラグイン
+
+`exclude` の書き方 (syft に渡す前に、単位の root からの相対に直す):
+
+- `./` で始まる: root からの相対。`./sessions/**`
+- `**/` で始まる: root の下のどこでも。`**/node_modules/.cache/**`。root の末尾がパターンの先頭に当たるときは、
+  その続きも足す (`**/.codex/.tmp/**` は root が `~/.codex` の単位で `./.tmp/**` にもなる)
+- `/` で始まる: ホスト上の絶対パス (glob 可)。`/home/*/.codex/.tmp` は root が `/home/alice/.codex` の単位で `./.tmp/**` になる。
+  root の外を指すものは無視する。root そのものやその上を指すもの (`/home/*/.cache` を `/home/alice/.cache` の単位に) も無視するので、
+  単位ごと外すときは `skip` に書く
+- glob の文字 (`*` `?` `[`) を含まない結果には `/**` を付け、その下をまとめて外す
+
+実際に syft に渡る除外は `sbomops targets -v` の `syft args` で確かめられる。除外を足しても、その単位の SBOM は
+次の周期まで作り直されない。すぐに反映するなら `sbomops run --force --only <target id>`。
+
+ディレクトリを丸ごと外すと、そこで実際に動いている依存も見なくなる。たとえば `~/.claude/plugins/cache/` や
+`~/.codex/plugins/cache/` は、読み込まれるプラグインとその `node_modules` の置き場なので外さない。
+プラグインの中のひな形 (新しいプロジェクト用の lockfile) だけを外すなら、その場所を狭く指定する。
 
 ## 通知ポリシーの例
 

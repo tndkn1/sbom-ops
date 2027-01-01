@@ -54,3 +54,4 @@ sbomops で下した設計上の判断を、1 件 1 ファイルで残す。コ�
 | [0021](0021-heartbeat-to-external-monitor.md) | run の完了を外の死活監視に ping し、止まったことは監視側に知らせてもらう | 採用 |
 | [0022](0022-notify-when-empty-by-default.md) | 何もない日も「通知対象なし」を送るのを既定にする | 採用 |
 | [0023](0023-strict-enabled-for-external-send.md) | 外へ送るかを決める `enabled` は真偽値だけを受け付ける | 提案 |
+| [0024](0024-tool-cache-excludes-and-global-exclude.md) | ツールが取り直す置き場を既定で外し、除外の書き方を揃える | 提案 |

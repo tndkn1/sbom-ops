@@ -36,6 +36,7 @@ class DefaultsTest(unittest.TestCase):
         self.assertEqual(d["target"], config.TARGET_DEFAULTS)
         self.assertEqual(d["severities"], config.SEVERITIES)
         self.assertEqual(d["system_excludes"], config.SYSTEM_EXCLUDES)
+        self.assertEqual(d["tool_cache_excludes"], config.TOOL_CACHE_EXCLUDES)
         self.assertEqual(d["search_paths"], config.SEARCH_PATHS)
 
     def test_schema_matches_spec(self):

@@ -18,11 +18,21 @@ SYSTEM_EXCLUDES = [
     "/snap", "/var/cache", "/var/log", "/media", "/mnt",
 ]
 
+# exclude_tool_caches: true (既定) のとき dir の単位すべてで外すもの。ツールが取り直す置き場のうち、
+# 実行されるコードを含まないもの (docs/adr/0024)。実際に読み込まれるプラグインの置き場 (plugins/cache) は外さない
+TOOL_CACHE_EXCLUDES = [
+    "**/.codex/.tmp/**",                   # Codex が起動時に同期する公式プラグイン一覧の複製 (読み込むのは plugins/cache)
+    "**/.claude/plugins/marketplaces/**",  # Claude Code のマーケットプレイスの複製 (読み込むのは plugins/cache)
+    "**/.claude/plugins/.trash/**",        # Claude Code が同期で外したプラグイン (読み込まれない)
+]
+
 DEFAULTS = {
     "host_label": None,                 # 通知に出すホスト名 (既定: hostname)
     "host_root": "/",                   # 調べるホストのルート (コンテナでは /host。環境変数 SBOMOPS_HOST_ROOT が優先)
     "data_dir": "/var/lib/sbomops",
     "secrets_file": "/etc/sbomops/secrets.env",
+    "exclude": [],                      # dir の単位すべてで外すパス (各 target の exclude に足す)
+    "exclude_tool_caches": True,        # TOOL_CACHE_EXCLUDES も外す
     "tools": {
         "syft": None,                    # 未指定なら /opt/sbomops/bin → PATH の順に探す
         "trivy": None,
@@ -215,6 +225,9 @@ def validate(cfg: dict) -> None:
     except ValueError as e:
         errs.append(str(e))
 
+    if not _str_list(cfg.get("exclude")):
+        errs.append("exclude は文字列のリスト (例: [\"**/.cache/**\"])")
+
     ids = set()
     targets = []
     for i, t in enumerate(cfg.get("targets") or []):
@@ -233,6 +246,8 @@ def validate(cfg: dict) -> None:
             errs.append(f"targets[{tid}]: type は {TARGET_TYPES} のいずれか")
         if t["type"] in ("dir",) and not (t.get("path") or t.get("path_glob")):
             errs.append(f"targets[{tid}]: dir には path か path_glob が必要")
+        if not _str_list(t.get("exclude")):
+            errs.append(f"targets[{tid}]: exclude は文字列のリスト")
         if t["type"] == "image" and not t.get("ref"):
             errs.append(f"targets[{tid}]: image には ref が必要")
         try:
@@ -245,3 +260,7 @@ def validate(cfg: dict) -> None:
     cfg["targets"] = targets
     if errs:
         raise ConfigError("設定エラー:\n  - " + "\n  - ".join(errs))
+
+
+def _str_list(v) -> bool:
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)

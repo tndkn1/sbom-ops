@@ -71,6 +71,25 @@ class TargetsTest(unittest.TestCase):
         self.assertEqual(targets._excludes("/opt", ["/opt/big", "/usr", "./x/**", "*.iso"]),
                          ["./big/**", "./x/**", "./*.iso"])
 
+    def test_expand_excludes_order_and_tool_caches(self):
+        """target の exclude → 全体の exclude → ツールの置き場 → .git とデータ。exclude_tool_caches: false で外れる"""
+        with tempfile.TemporaryDirectory() as d:
+            codex = os.path.join(d, ".codex")
+            os.mkdir(codex)
+
+            def args(**kw):
+                cfg = config._merge(config.DEFAULTS, dict(data_dir="/data", exclude=["/elsewhere/*/.codex/log"],
+                                                          **kw))
+                cfg["targets"] = [config._merge(config.TARGET_DEFAULTS, dict(
+                    id="h", type="dir", path_glob=os.path.join(d, ".*"), exclude=["./sessions/**"]))]
+                units, _ = targets.expand(cfg)
+                return [a for a in units[0].syft_args if a != "--exclude"]
+
+            self.assertEqual(args(), ["./sessions/**", "**/.codex/.tmp/**", "./.tmp/**",
+                                      "**/.claude/plugins/marketplaces/**", "**/.claude/plugins/.trash/**",
+                                      "./**/.git/**"])
+            self.assertEqual(args(exclude_tool_caches=False), ["./sessions/**", "./**/.git/**"])
+
     def test_due(self):
         u = targets.Unit("a", "a", "dir", "dir:/x", "/x", 86400, 0, 0)
         with tempfile.NamedTemporaryFile() as f:

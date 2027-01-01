@@ -4,6 +4,8 @@
     "host_root": "/",
     "data_dir": "/var/lib/sbomops",
     "secrets_file": "/etc/sbomops/secrets.env",
+    "exclude": [],
+    "exclude_tool_caches": true,
     "tools": {
       "syft": null,
       "trivy": null,
@@ -136,6 +138,11 @@
     "/var/log",
     "/media",
     "/mnt"
+  ],
+  "tool_cache_excludes": [
+    "**/.codex/.tmp/**",
+    "**/.claude/plugins/marketplaces/**",
+    "**/.claude/plugins/.trash/**"
   ],
   "search_paths": [
     "/etc/sbomops/config.yaml",
