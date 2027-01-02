@@ -79,7 +79,12 @@
      ["./.tmp/**", "./**/node_modules"]],
     ["/srv/app", ["**.bak/app/**"], ["./**.bak/app/**"]],
     ["/home/alice/.codex", ["/home/**/.codex/.tmp/**"], ["./**/.codex/.tmp/**", "./.tmp/**"]],
-    ["/home/alice", ["/home/**/.codex/.tmp/**"], ["./**/.codex/.tmp/**"]]
+    ["/home/alice", ["/home/**/.codex/.tmp/**"], ["./**/.codex/.tmp/**"]],
+    ["/srv/app/vendor/pkg", ["/srv/**/vendor/**/cache/**"], ["./**/vendor/**/cache/**", "./**/cache/**"]],
+    ["/srv/app/vendor/pkg", ["**/vendor/**/cache/**"], ["**/vendor/**/cache/**", "./**/cache/**"]],
+    ["/srv/app", ["**/app/**"], ["**/app/**", "./**"]],
+    ["/srv/vendor/pkg", ["**/vendor/**", "/srv/**/vendor/**", "**/vendor/**/*"], ["**/vendor/**", "./**/vendor/**", "**/vendor/**/*"]],
+    ["/srv/a/b", ["/srv/**/a/**/b/**"], ["./**/a/**/b/**", "./**/b/**"]]
   ],
   "slack_jst": [
     ["trivy DB: v2 / 作成 2026-12-15 13:08 UTC / 取得 2026-12-15 18:00 UTC",

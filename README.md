@@ -220,8 +220,9 @@ targets:
 `exclude` の書き方 (syft に渡す前に、単位の root からの相対に直す):
 
 - `./` で始まる: root からの相対。`./sessions/**`
-- `**/` で始まる: root の下のどこでも。`**/node_modules/.cache/**`。root の末尾がパターンの先頭に当たるときは、
-  その続きも足す (`**/.codex/.tmp/**` は root が `~/.codex` の単位で `./.tmp/**` にもなる)
+- `**/` で始まる: root の下のどこでも。`**/node_modules/.cache/**`。パターンの途中までが root に当たるときは、
+  その続きも足す (`**/.codex/.tmp/**` は root が `~/.codex` の単位で `./.tmp/**` にもなる)。
+  root の上の階層に当たるだけのもの (`**/vendor/**` を `/srv/vendor/pkg` の単位に) は足さない。単位ごと外すときは `skip` に書く
 - `/` で始まる: ホスト上の絶対パス (glob 可)。`/home/*/.codex/.tmp` は root が `/home/alice/.codex` の単位で `./.tmp/**` になる。
   root の外を指すものは無視する。root そのものやその上を指すもの (`/home/*/.cache` を `/home/alice/.cache` の単位に) も無視するので、
   単位ごと外すときは `skip` に書く

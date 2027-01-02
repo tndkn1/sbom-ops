@@ -34,7 +34,7 @@ type Skip struct {
 // excludes は除外を syft の書式 (./rel/** など、単位の root からの相対) にする。書き方ごとの扱いは
 // sbomops/targets.py の _excludes と同じ:
 //   - ./ で始まるもの: そのまま
-//   - **/ で始まるもの: そのまま渡し、root の末尾がパターンの先頭に当たる分も足す
+//   - **/ で始まるもの: そのまま渡し、パターンの途中までが root に当たる分も足す
 //   - / で始まるもの: ホスト上の絶対パス (glob 可)。root の下に当たる部分を相対にし、root の外・root そのもの・その上は捨てる
 //   - それ以外: ./ を付ける
 //
@@ -53,8 +53,10 @@ func excludes(root string, patterns []string) []string {
 		}
 		if strings.HasPrefix(p, "**/") {
 			out = append(out, p)
-			for _, r := range tailMatches(rsegs, p) {
-				out = append(out, relEx(r))
+			for _, r := range residuals(rsegs, p) {
+				if r != p {
+					out = append(out, relEx(r))
+				}
 			}
 			continue
 		}
@@ -71,16 +73,10 @@ func excludes(root string, patterns []string) []string {
 				rel = p[len(root)+1:]
 			}
 		case strings.ContainsAny(p, "*?["):
-			var at int
-			rel, at = underRoot(rsegs, splitSegs(p))
-			if rel != "" && at >= 0 {
-				// /home/**/.codex/.tmp/** を root ~/.codex で: ** が root の途中から受けるので、直下の ./.tmp/** も足す
-				out = append(out, relEx(rel))
-				for _, r := range tailMatches(rsegs[at:], rel) {
-					out = append(out, relEx(r))
-				}
-				continue
+			for _, r := range residuals(rsegs, p) {
+				out = append(out, relEx(r))
 			}
+			continue
 		default:
 			continue
 		}
@@ -108,43 +104,58 @@ func splitSegs(p string) []string {
 	return out
 }
 
-// underRoot は絶対パスの glob (要素に分けたもの) のうち、root より下に当たる部分と、それが root の途中の ** から
-// 始まるときはその位置 (root の要素の番号。そうでなければ -1) を返す。当たらなければ空。
-func underRoot(rsegs, psegs []string) (string, int) {
-	for i, r := range rsegs {
-		if i >= len(psegs) {
-			return "", -1 // root の上を指す
-		}
-		if psegs[i] == "**" {
-			return strings.Join(psegs[i:], "/"), i // ここから下はどこでも
-		}
-		if !fnmatch(r, psegs[i]) {
-			return "", -1
-		}
-	}
-	return strings.Join(psegs[len(rsegs):], "/"), -1
-}
-
-// tailMatches は **/a/b/... の a/b/... の先頭が root の末尾の要素に当たるとき、その続き (root からの相対) を返す。
-func tailMatches(rsegs []string, p string) []string {
-	if !strings.HasPrefix(p, "**/") {
-		return nil
-	}
-	psegs := splitSegs(p)[1:]
-	var out []string
-	for k := 1; k <= len(rsegs) && k <= len(psegs)-1; k++ {
-		if contains(psegs[:k], "**") {
-			break
-		}
-		ok := true
-		for j := 0; j < k; j++ {
-			if !fnmatch(rsegs[len(rsegs)-k+j], psegs[j]) {
-				ok = false
-				break
+// residuals はパターンを root の先頭の要素から順に当て、root を通り過ぎた時点で残っている部分 (root からの相対) を
+// すべて返す。** は 0 個以上の要素に当たるので、残り方は複数ありうる。
+//
+// 2 つ目以降の ** で root を覆うだけのもの (root が /srv/vendor/pkg のときの **/vendor/** など) は、
+// 単位全体が外れるので返さない (単位ごと外すのは skip)。
+func residuals(rsegs []string, p string) []string {
+	ps := splitSegs(p)
+	// at[i] は、次に当てるパターンの要素が i 番目でありうること
+	skipGlobstar := func(at []bool) {
+		for i, s := range ps {
+			if at[i] && s == "**" {
+				at[i+1] = true
 			}
 		}
-		if ok {
-			out = append(out, strings.Join(psegs[k:], "/"))
+	}
+	coversAll := func(i int) bool {
+		for _, s := range ps[i:] {
+			if s != "*" && s != "**" {
+				return false
+			}
+		}
+		return contains(ps[:i], "**")
+	}
+	at := make([]bool, len(ps)+1)
+	at[0] = true
+	skipGlobstar(at)
+	for _, r := range rsegs {
+		next := make([]bool, len(ps)+1)
+		for i, s := range ps {
+			if !at[i] {
+				continue
+			}
+			if s == "**" {
+				if !coversAll(i) {
+					next[i] = true
+				}
+			} else if fnmatch(r, s) {
+				next[i+1] = true
+			}
+		}
+		skipGlobstar(next)
+		at = next
+	}
+	var out []string
+	globstars := 0 // ps[:i] の ** の数
+	for i, s := range ps {
+		dup := i > 0 && at[i-1] && ps[i-1] == "**" // **/x があれば x は要らない
+		if at[i] && !dup && !(coversAll(i) && globstars > 1) {
+			out = append(out, strings.Join(ps[i:], "/"))
+		}
+		if s == "**" {
+			globstars++
 		}
 	}
 	return out

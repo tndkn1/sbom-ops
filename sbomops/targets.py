@@ -34,7 +34,7 @@ def _excludes(root: str, patterns: list[str]) -> list[str]:
     """除外を syft の書式 (./rel/** など、単位の root からの相対) にする。
 
     - ./ で始まるもの: root からの相対。そのまま
-    - **/ で始まるもの: root の下のどこでも。そのまま渡し、加えて root の末尾がパターンの先頭に当たる分も足す
+    - **/ で始まるもの: root の下のどこでも。そのまま渡し、加えてパターンの途中までが root に当たる分も足す
       (**/.codex/.tmp/** は root が ~/.codex の単位では ./.tmp/** になる。syft は ** も root の下に付けて比べるため)
     - / で始まるもの: ホスト上の絶対パス (glob 可)。root の下に当たる部分を相対にする。root の外と、
       root そのもの・その上を指すものは捨てる (単位ごと外すのは skip)
@@ -49,7 +49,7 @@ def _excludes(root: str, patterns: list[str]) -> list[str]:
             continue
         if p.startswith("**/"):
             out.append(p)
-            out += [_rel(r) for r in _tail_matches(rsegs, p)]
+            out += [_rel(r) for r in _residuals(rsegs, p) if r != p]
             continue
         if not p.startswith("/"):           # **.bak/... もここ (syft は ./ */ **/ 以外で始まるものをエラーにする)
             out.append("./" + p)
@@ -59,12 +59,8 @@ def _excludes(root: str, patterns: list[str]) -> list[str]:
         elif p == root or p.startswith(root + "/"):
             rel = p[len(root) + 1:]
         elif _GLOB.search(p):
-            rel, at = _under(rsegs, [x for x in p.split("/") if x])
-            if rel and at is not None:
-                # /home/**/.codex/.tmp/** を root ~/.codex で: ** が root の途中から受けるので、直下の ./.tmp/** も足す
-                out.append(_rel(rel))
-                out += [_rel(r) for r in _tail_matches(rsegs[at:], rel)]
-                continue
+            out += [_rel(r) for r in _residuals(rsegs, p)]
+            continue
         else:
             continue
         if rel:
@@ -79,31 +75,42 @@ def _rel(rel: str) -> str:
     return f"./{rel}" if _GLOB.search(rel) else f"./{rel}/**"
 
 
-def _under(rsegs: list[str], psegs: list[str]) -> tuple[str, int | None]:
-    """絶対パスの glob (要素に分けたもの) のうち、root より下に当たる部分と、それが root の途中の ** から
-    始まるときはその位置 (root の要素の番号) を返す。当たらなければ空"""
-    for i, r in enumerate(rsegs):
-        if i >= len(psegs):
-            return "", None                 # root の上を指す
-        if psegs[i] == "**":
-            return "/".join(psegs[i:]), i    # ここから下はどこでも
-        if not fnmatch.fnmatchcase(r, psegs[i]):
-            return "", None
-    return "/".join(psegs[len(rsegs):]), None
+def _residuals(rsegs: list[str], p: str) -> list[str]:
+    """パターンを root の先頭の要素から順に当て、root を通り過ぎた時点で残っている部分 (root からの相対) をすべて返す。
+    ** は 0 個以上の要素に当たるので、残り方は複数ありうる。
 
+    2 つ目以降の ** で root を覆うだけのもの (root が /srv/vendor/pkg のときの **/vendor/** など) は、
+    単位全体が外れるので返さない (単位ごと外すのは skip)"""
+    ps = [x for x in p.split("/") if x]
 
-def _tail_matches(rsegs: list[str], p: str) -> list[str]:
-    """**/a/b/... の a/b/... の先頭が root の末尾の要素に当たるとき、その続き (root からの相対) を返す"""
-    if not p.startswith("**/"):
-        return []
-    psegs = [x for x in p.split("/") if x][1:]
-    out = []
-    for k in range(1, min(len(rsegs), len(psegs) - 1) + 1):
-        if "**" in psegs[:k]:
-            break
-        if all(fnmatch.fnmatchcase(r, s) for r, s in zip(rsegs[-k:], psegs[:k])):
-            out.append("/".join(psegs[k:]))
-    return out
+    def skip_globstar(at: set[int]) -> set[int]:
+        out = set()
+        for i in at:
+            out.add(i)
+            while i < len(ps) and ps[i] == "**":
+                i += 1
+                out.add(i)
+        return out
+
+    def covers_all(i: int) -> bool:
+        return "**" in ps[:i] and all(x in ("*", "**") for x in ps[i:])
+
+    at = skip_globstar({0})                 # 次に当てるパターンの要素の番号
+    for r in rsegs:
+        nxt = set()
+        for i in at:
+            if i == len(ps):
+                continue
+            if ps[i] == "**":
+                if not covers_all(i):
+                    nxt.add(i)
+            elif fnmatch.fnmatchcase(r, ps[i]):
+                nxt.add(i + 1)
+        at = skip_globstar(nxt)
+    return ["/".join(ps[i:]) for i in sorted(at)
+            if i < len(ps)
+            and not (i - 1 in at and ps[i - 1] == "**")                # **/x があれば x は要らない
+            and not (covers_all(i) and ps[:i].count("**") > 1)]
 
 
 def expand(cfg: dict, with_images: bool = True,
