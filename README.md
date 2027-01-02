@@ -225,6 +225,7 @@ targets:
 - `/` で始まる: ホスト上の絶対パス (glob 可)。`/home/*/.codex/.tmp` は root が `/home/alice/.codex` の単位で `./.tmp/**` になる。
   root の外を指すものは無視する。root そのものやその上を指すもの (`/home/*/.cache` を `/home/alice/.cache` の単位に) も無視するので、
   単位ごと外すときは `skip` に書く
+- それ以外: root からの相対とみなし、`./` を付ける。`*.iso` は `./*.iso`、`**.bak/app/**` は `./**.bak/app/**` になる
 - glob の文字 (`*` `?` `[`) を含まない結果には `/**` を付け、その下をまとめて外す
 
 実際に syft に渡る除外は `sbomops targets -v` の `syft args` で確かめられる。除外を足しても、その単位の SBOM は

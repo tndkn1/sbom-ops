@@ -34,7 +34,7 @@ type Skip struct {
 // excludes は除外を syft の書式 (./rel/** など、単位の root からの相対) にする。書き方ごとの扱いは
 // sbomops/targets.py の _excludes と同じ:
 //   - ./ で始まるもの: そのまま
-//   - ** で始まるもの: そのまま渡し、root の末尾がパターンの先頭に当たる分も足す
+//   - **/ で始まるもの: そのまま渡し、root の末尾がパターンの先頭に当たる分も足す
 //   - / で始まるもの: ホスト上の絶対パス (glob 可)。root の下に当たる部分を相対にし、root の外・root そのもの・その上は捨てる
 //   - それ以外: ./ を付ける
 //
@@ -51,15 +51,14 @@ func excludes(root string, patterns []string) []string {
 			out = append(out, p)
 			continue
 		}
-		if strings.HasPrefix(p, "**") {
+		if strings.HasPrefix(p, "**/") {
 			out = append(out, p)
-			// **.bak/... のような要素の一部の ** は root と突き合わせない (tailMatches が空を返す)
 			for _, r := range tailMatches(rsegs, p) {
 				out = append(out, relEx(r))
 			}
 			continue
 		}
-		if !strings.HasPrefix(p, "/") {
+		if !strings.HasPrefix(p, "/") { // **.bak/... もここ (syft は ./ */ **/ 以外で始まるものをエラーにする)
 			out = append(out, "./"+p)
 			continue
 		}

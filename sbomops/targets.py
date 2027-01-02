@@ -34,7 +34,7 @@ def _excludes(root: str, patterns: list[str]) -> list[str]:
     """除外を syft の書式 (./rel/** など、単位の root からの相対) にする。
 
     - ./ で始まるもの: root からの相対。そのまま
-    - ** で始まるもの: root の下のどこでも。そのまま渡し、加えて root の末尾がパターンの先頭に当たる分も足す
+    - **/ で始まるもの: root の下のどこでも。そのまま渡し、加えて root の末尾がパターンの先頭に当たる分も足す
       (**/.codex/.tmp/** は root が ~/.codex の単位では ./.tmp/** になる。syft は ** も root の下に付けて比べるため)
     - / で始まるもの: ホスト上の絶対パス (glob 可)。root の下に当たる部分を相対にする。root の外と、
       root そのもの・その上を指すものは捨てる (単位ごと外すのは skip)
@@ -47,12 +47,11 @@ def _excludes(root: str, patterns: list[str]) -> list[str]:
         if p.startswith("./"):
             out.append(p)
             continue
-        if p.startswith("**"):
+        if p.startswith("**/"):
             out.append(p)
-            if p.startswith("**/"):         # **.bak/... のような要素の一部の ** は root と突き合わせない
-                out += [_rel(r) for r in _tail_matches(rsegs, p)]
+            out += [_rel(r) for r in _tail_matches(rsegs, p)]
             continue
-        if not p.startswith("/"):
+        if not p.startswith("/"):           # **.bak/... もここ (syft は ./ */ **/ 以外で始まるものをエラーにする)
             out.append("./" + p)
             continue
         if root == "/":

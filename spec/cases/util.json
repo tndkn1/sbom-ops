@@ -77,7 +77,7 @@
     ["/home/a", ["**/.codex/.tmp/**", "**/*/x/**"], ["**/.codex/.tmp/**", "**/*/x/**", "./x/**"]],
     ["/home/a/.codex", ["/home/*/.codex/.tmp", "/home/**/node_modules", "/home/*", "/home/*/.codex", "/home/*/.claude/x", "/opt/*"],
      ["./.tmp/**", "./**/node_modules"]],
-    ["/srv/app", ["**.bak/app/**"], ["**.bak/app/**"]],
+    ["/srv/app", ["**.bak/app/**"], ["./**.bak/app/**"]],
     ["/home/alice/.codex", ["/home/**/.codex/.tmp/**"], ["./**/.codex/.tmp/**", "./.tmp/**"]],
     ["/home/alice", ["/home/**/.codex/.tmp/**"], ["./**/.codex/.tmp/**"]]
   ],
