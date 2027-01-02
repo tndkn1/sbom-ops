@@ -49,7 +49,8 @@ def _excludes(root: str, patterns: list[str]) -> list[str]:
             continue
         if p.startswith("**"):
             out.append(p)
-            out += [_rel(r) for r in _tail_matches(rsegs, p)]
+            if p.startswith("**/"):         # **.bak/... のような要素の一部の ** は root と突き合わせない
+                out += [_rel(r) for r in _tail_matches(rsegs, p)]
             continue
         if not p.startswith("/"):
             out.append("./" + p)
@@ -59,7 +60,12 @@ def _excludes(root: str, patterns: list[str]) -> list[str]:
         elif p == root or p.startswith(root + "/"):
             rel = p[len(root) + 1:]
         elif _GLOB.search(p):
-            rel = _under(rsegs, [x for x in p.split("/") if x])
+            rel, at = _under(rsegs, [x for x in p.split("/") if x])
+            if rel and at is not None:
+                # /home/**/.codex/.tmp/** を root ~/.codex で: ** が root の途中から受けるので、直下の ./.tmp/** も足す
+                out.append(_rel(rel))
+                out += [_rel(r) for r in _tail_matches(rsegs[at:], rel)]
+                continue
         else:
             continue
         if rel:
@@ -74,20 +80,23 @@ def _rel(rel: str) -> str:
     return f"./{rel}" if _GLOB.search(rel) else f"./{rel}/**"
 
 
-def _under(rsegs: list[str], psegs: list[str]) -> str:
-    """絶対パスの glob (要素に分けたもの) のうち、root より下に当たる部分。当たらなければ空"""
+def _under(rsegs: list[str], psegs: list[str]) -> tuple[str, int | None]:
+    """絶対パスの glob (要素に分けたもの) のうち、root より下に当たる部分と、それが root の途中の ** から
+    始まるときはその位置 (root の要素の番号) を返す。当たらなければ空"""
     for i, r in enumerate(rsegs):
         if i >= len(psegs):
-            return ""                       # root の上を指す
+            return "", None                 # root の上を指す
         if psegs[i] == "**":
-            return "/".join(psegs[i:])       # ここから下はどこでも
+            return "/".join(psegs[i:]), i    # ここから下はどこでも
         if not fnmatch.fnmatchcase(r, psegs[i]):
-            return ""
-    return "/".join(psegs[len(rsegs):])
+            return "", None
+    return "/".join(psegs[len(rsegs):]), None
 
 
 def _tail_matches(rsegs: list[str], p: str) -> list[str]:
     """**/a/b/... の a/b/... の先頭が root の末尾の要素に当たるとき、その続き (root からの相対) を返す"""
+    if not p.startswith("**/"):
+        return []
     psegs = [x for x in p.split("/") if x][1:]
     out = []
     for k in range(1, min(len(rsegs), len(psegs) - 1) + 1):

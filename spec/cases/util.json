@@ -76,7 +76,10 @@
      ["**/.codex/.tmp/**", "**/.claude/plugins/marketplaces/**", "./marketplaces/**"]],
     ["/home/a", ["**/.codex/.tmp/**", "**/*/x/**"], ["**/.codex/.tmp/**", "**/*/x/**", "./x/**"]],
     ["/home/a/.codex", ["/home/*/.codex/.tmp", "/home/**/node_modules", "/home/*", "/home/*/.codex", "/home/*/.claude/x", "/opt/*"],
-     ["./.tmp/**", "./**/node_modules"]]
+     ["./.tmp/**", "./**/node_modules"]],
+    ["/srv/app", ["**.bak/app/**"], ["**.bak/app/**"]],
+    ["/home/alice/.codex", ["/home/**/.codex/.tmp/**"], ["./**/.codex/.tmp/**", "./.tmp/**"]],
+    ["/home/alice", ["/home/**/.codex/.tmp/**"], ["./**/.codex/.tmp/**"]]
   ],
   "slack_jst": [
     ["trivy DB: v2 / 作成 2026-12-15 13:08 UTC / 取得 2026-12-15 18:00 UTC",

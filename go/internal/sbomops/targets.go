@@ -53,6 +53,7 @@ func excludes(root string, patterns []string) []string {
 		}
 		if strings.HasPrefix(p, "**") {
 			out = append(out, p)
+			// **.bak/... のような要素の一部の ** は root と突き合わせない (tailMatches が空を返す)
 			for _, r := range tailMatches(rsegs, p) {
 				out = append(out, relEx(r))
 			}
@@ -71,7 +72,16 @@ func excludes(root string, patterns []string) []string {
 				rel = p[len(root)+1:]
 			}
 		case strings.ContainsAny(p, "*?["):
-			rel = underRoot(rsegs, splitSegs(p))
+			var at int
+			rel, at = underRoot(rsegs, splitSegs(p))
+			if rel != "" && at >= 0 {
+				// /home/**/.codex/.tmp/** を root ~/.codex で: ** が root の途中から受けるので、直下の ./.tmp/** も足す
+				out = append(out, relEx(rel))
+				for _, r := range tailMatches(rsegs[at:], rel) {
+					out = append(out, relEx(r))
+				}
+				continue
+			}
 		default:
 			continue
 		}
@@ -99,24 +109,28 @@ func splitSegs(p string) []string {
 	return out
 }
 
-// underRoot は絶対パスの glob (要素に分けたもの) のうち、root より下に当たる部分。当たらなければ空。
-func underRoot(rsegs, psegs []string) string {
+// underRoot は絶対パスの glob (要素に分けたもの) のうち、root より下に当たる部分と、それが root の途中の ** から
+// 始まるときはその位置 (root の要素の番号。そうでなければ -1) を返す。当たらなければ空。
+func underRoot(rsegs, psegs []string) (string, int) {
 	for i, r := range rsegs {
 		if i >= len(psegs) {
-			return "" // root の上を指す
+			return "", -1 // root の上を指す
 		}
 		if psegs[i] == "**" {
-			return strings.Join(psegs[i:], "/") // ここから下はどこでも
+			return strings.Join(psegs[i:], "/"), i // ここから下はどこでも
 		}
 		if !fnmatch(r, psegs[i]) {
-			return ""
+			return "", -1
 		}
 	}
-	return strings.Join(psegs[len(rsegs):], "/")
+	return strings.Join(psegs[len(rsegs):], "/"), -1
 }
 
 // tailMatches は **/a/b/... の a/b/... の先頭が root の末尾の要素に当たるとき、その続き (root からの相対) を返す。
 func tailMatches(rsegs []string, p string) []string {
+	if !strings.HasPrefix(p, "**/") {
+		return nil
+	}
 	psegs := splitSegs(p)[1:]
 	var out []string
 	for k := 1; k <= len(rsegs) && k <= len(psegs)-1; k++ {
