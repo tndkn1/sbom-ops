@@ -111,8 +111,8 @@ func splitSegs(p string) []string {
 // 単位全体が外れるので返さない (単位ごと外すのは skip)。
 func residuals(rsegs []string, p string) []string {
 	ps := splitSegs(p)
-	// at[i] は、次に当てるパターンの要素が i 番目でありうること
-	skipGlobstar := func(at []bool) {
+	// at は、次に当てるパターンの要素の番号の集合
+	skipGlobstar := func(at map[int]bool) {
 		for i, s := range ps {
 			if at[i] && s == "**" {
 				at[i+1] = true
@@ -127,11 +127,10 @@ func residuals(rsegs []string, p string) []string {
 		}
 		return contains(ps[:i], "**")
 	}
-	at := make([]bool, len(ps)+1)
-	at[0] = true
+	at := map[int]bool{0: true}
 	skipGlobstar(at)
 	for _, r := range rsegs {
-		next := make([]bool, len(ps)+1)
+		next := map[int]bool{}
 		for i, s := range ps {
 			if !at[i] {
 				continue
