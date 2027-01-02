@@ -5,6 +5,7 @@ from collections import Counter
 import fnmatch
 import glob
 import os
+import re
 from dataclasses import dataclass, field
 
 from . import host
@@ -30,26 +31,86 @@ class Unit:
 
 
 def _excludes(root: str, patterns: list[str]) -> list[str]:
-    """絶対パスの除外を syft の書式 (./rel/**) にする。root の外のものは捨てる"""
+    """除外を syft の書式 (./rel/** など、単位の root からの相対) にする。
+
+    - ./ で始まるもの: root からの相対。そのまま
+    - **/ で始まるもの: root の下のどこでも。そのまま渡し、加えてパターンの途中までが root に当たる分も足す
+      (**/.codex/.tmp/** は root が ~/.codex の単位では ./.tmp/** になる。syft は ** も root の下に付けて比べるため)
+    - / で始まるもの: ホスト上の絶対パス (glob 可)。root の下に当たる部分を相対にする。root の外と、
+      root そのもの・その上を指すものは捨てる (単位ごと外すのは skip)
+    - それ以外: root からの相対 (./ を付ける)
+    glob の文字を含まない結果には /** を付けて、その下をまとめて外す"""
     out = []
     root = root.rstrip("/") or "/"
+    rsegs = [x for x in root.split("/") if x]
     for p in patterns:
-        if p.startswith("./") or p.startswith("**"):
+        if p.startswith("./"):
             out.append(p)
             continue
-        if not p.startswith("/"):
+        if p.startswith("**/"):
+            out.append(p)
+            out += [_rel(r) for r in _residuals(rsegs, p) if r != p]
+            continue
+        if not p.startswith("/"):           # **.bak/... もここ (syft は ./ */ **/ 以外で始まるものをエラーにする)
             out.append("./" + p)
             continue
         if root == "/":
             rel = p.lstrip("/")
         elif p == root or p.startswith(root + "/"):
             rel = p[len(root) + 1:]
+        elif _GLOB.search(p):
+            out += [_rel(r) for r in _residuals(rsegs, p)]
+            continue
         else:
             continue
-        if not rel:
-            continue
-        out.append(f"./{rel}" if any(c in rel for c in "*?[") else f"./{rel}/**")
+        if rel:
+            out.append(_rel(rel))
     return out
+
+
+_GLOB = re.compile(r"[*?\[]")
+
+
+def _rel(rel: str) -> str:
+    return f"./{rel}" if _GLOB.search(rel) else f"./{rel}/**"
+
+
+def _residuals(rsegs: list[str], p: str) -> list[str]:
+    """パターンを root の先頭の要素から順に当て、root を通り過ぎた時点で残っている部分 (root からの相対) をすべて返す。
+    ** は 0 個以上の要素に当たるので、残り方は複数ありうる。
+
+    2 つ目以降の ** で root を覆うだけのもの (root が /srv/vendor/pkg のときの **/vendor/** など) は、
+    単位全体が外れるので返さない (単位ごと外すのは skip)"""
+    ps = [x for x in p.split("/") if x]
+
+    def skip_globstar(at: set[int]) -> set[int]:
+        out = set()
+        for i in at:
+            out.add(i)
+            while i < len(ps) and ps[i] == "**":
+                i += 1
+                out.add(i)
+        return out
+
+    def covers_all(i: int) -> bool:
+        return "**" in ps[:i] and all(x in ("*", "**") for x in ps[i:])
+
+    at = skip_globstar({0})                 # 次に当てるパターンの要素の番号
+    for r in rsegs:
+        nxt = set()
+        for i in at:
+            if i == len(ps):
+                continue
+            if ps[i] == "**":
+                if not covers_all(i):
+                    nxt.add(i)
+            elif fnmatch.fnmatchcase(r, ps[i]):
+                nxt.add(i + 1)
+        at = skip_globstar(nxt)
+    return ["/".join(ps[i:]) for i in sorted(at)
+            if i < len(ps)
+            and not (i - 1 in at and ps[i - 1] == "**")                # **/x があれば x は要らない
+            and not (covers_all(i) and ps[:i].count("**") > 1)]
 
 
 def expand(cfg: dict, with_images: bool = True,
@@ -57,7 +118,7 @@ def expand(cfg: dict, with_images: bool = True,
     """(単位の一覧, 展開に失敗した target id) を返す。失敗した target の既存の単位は解消扱いにしない。
     skipped を渡すと、調査対象から外したものを (名前, 理由) で追加する"""
     skipped = [] if skipped is None else skipped
-    from .config import SYSTEM_EXCLUDES
+    from .config import SYSTEM_EXCLUDES, TOOL_CACHE_EXCLUDES
     res = cfg["resources"]
     units: list[Unit] = []
     failed: set[str] = set()
@@ -96,8 +157,12 @@ def expand(cfg: dict, with_images: bool = True,
                     skipped.append((f"{t['id']}: {p}", "パスがない"))
                     continue
                 uid = f"{t['id']}:{name}" if multi else t["id"]
-                # sbomops 自身のデータ (SBOM ファイル) を syft の sbom-cataloger が読まないように外す
-                ex = list(t["exclude"]) + ["./**/.git/**", cfg["data_dir"]]
+                # 除外の順: target の exclude → 全体の exclude → ツールの置き場 → .git と sbomops 自身のデータ
+                # (SBOM ファイルを syft の sbom-cataloger が読まないように) → root が / ならシステムの領域
+                ex = list(t["exclude"]) + list(cfg["exclude"])
+                if cfg["exclude_tool_caches"]:
+                    ex += TOOL_CACHE_EXCLUDES
+                ex += ["./**/.git/**", cfg["data_dir"]]
                 if p.rstrip("/") in ("", "/"):
                     ex += SYSTEM_EXCLUDES
                 units.append(Unit(uid, t["id"], tp, f"dir:{p}", p, every, maxrt, mem,

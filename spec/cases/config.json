@@ -473,6 +473,21 @@
         "notify.slack.enabled": true,
         "assess.enabled": true
       }
+    },
+    {
+      "yaml": "exclude: \"**/.cache/**\"\ntargets:\n  - {id: d, type: dir, path: /x, exclude: [1]}\n",
+      "errors_contain": [
+        "exclude は文字列のリスト (例: [\"**/.cache/**\"])",
+        "targets[d]: exclude は文字列のリスト"
+      ]
+    },
+    {
+      "yaml": "exclude: [\"**/node_modules/.cache/**\"]\nexclude_tool_caches: false\n",
+      "ok": true,
+      "want": {
+        "exclude.0": "**/node_modules/.cache/**",
+        "exclude_tool_caches": false
+      }
     }
   ]
 }

@@ -31,19 +31,36 @@ type Skip struct {
 	Reason string `json:"reason"`
 }
 
-// excludes は絶対パスの除外を syft の書式 (./rel/**) にする。root の外のものは捨てる。
+// excludes は除外を syft の書式 (./rel/** など、単位の root からの相対) にする。書き方ごとの扱いは
+// sbomops/targets.py の _excludes と同じ:
+//   - ./ で始まるもの: そのまま
+//   - **/ で始まるもの: そのまま渡し、パターンの途中までが root に当たる分も足す
+//   - / で始まるもの: ホスト上の絶対パス (glob 可)。root の下に当たる部分を相対にし、root の外・root そのもの・その上は捨てる
+//   - それ以外: ./ を付ける
+//
+// glob の文字を含まない結果には /** を付ける。
 func excludes(root string, patterns []string) []string {
 	out := []string{}
 	root = strings.TrimRight(root, "/")
 	if root == "" {
 		root = "/"
 	}
+	rsegs := splitSegs(root)
 	for _, p := range patterns {
-		if strings.HasPrefix(p, "./") || strings.HasPrefix(p, "**") {
+		if strings.HasPrefix(p, "./") {
 			out = append(out, p)
 			continue
 		}
-		if !strings.HasPrefix(p, "/") {
+		if strings.HasPrefix(p, "**/") {
+			out = append(out, p)
+			for _, r := range residuals(rsegs, p) {
+				if r != p {
+					out = append(out, relEx(r))
+				}
+			}
+			continue
+		}
+		if !strings.HasPrefix(p, "/") { // **.bak/... もここ (syft は ./ */ **/ 以外で始まるものをエラーにする)
 			out = append(out, "./"+p)
 			continue
 		}
@@ -55,16 +72,89 @@ func excludes(root string, patterns []string) []string {
 			if len(p) > len(root)+1 {
 				rel = p[len(root)+1:]
 			}
+		case strings.ContainsAny(p, "*?["):
+			for _, r := range residuals(rsegs, p) {
+				out = append(out, relEx(r))
+			}
+			continue
 		default:
 			continue
 		}
-		if rel == "" {
-			continue
+		if rel != "" {
+			out = append(out, relEx(rel))
 		}
-		if strings.ContainsAny(rel, "*?[") {
-			out = append(out, "./"+rel)
-		} else {
-			out = append(out, "./"+rel+"/**")
+	}
+	return out
+}
+
+func relEx(rel string) string {
+	if strings.ContainsAny(rel, "*?[") {
+		return "./" + rel
+	}
+	return "./" + rel + "/**"
+}
+
+func splitSegs(p string) []string {
+	var out []string
+	for _, x := range strings.Split(p, "/") {
+		if x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// residuals はパターンを root の先頭の要素から順に当て、root を通り過ぎた時点で残っている部分 (root からの相対) を
+// すべて返す。** は 0 個以上の要素に当たるので、残り方は複数ありうる。
+//
+// 2 つ目以降の ** で root を覆うだけのもの (root が /srv/vendor/pkg のときの **/vendor/** など) は、
+// 単位全体が外れるので返さない (単位ごと外すのは skip)。
+func residuals(rsegs []string, p string) []string {
+	ps := splitSegs(p)
+	// at は、次に当てるパターンの要素の番号の集合
+	skipGlobstar := func(at map[int]bool) {
+		for i, s := range ps {
+			if at[i] && s == "**" {
+				at[i+1] = true
+			}
+		}
+	}
+	coversAll := func(i int) bool {
+		for _, s := range ps[i:] {
+			if s != "*" && s != "**" {
+				return false
+			}
+		}
+		return contains(ps[:i], "**")
+	}
+	at := map[int]bool{0: true}
+	skipGlobstar(at)
+	for _, r := range rsegs {
+		next := map[int]bool{}
+		for i, s := range ps {
+			if !at[i] {
+				continue
+			}
+			if s == "**" {
+				if !coversAll(i) {
+					next[i] = true
+				}
+			} else if fnmatch(r, s) {
+				next[i+1] = true
+			}
+		}
+		skipGlobstar(next)
+		at = next
+	}
+	var out []string
+	globstars := 0 // ps[:i] の ** の数
+	for i, s := range ps {
+		dup := i > 0 && at[i-1] && ps[i-1] == "**" // **/x があれば x は要らない
+		if at[i] && !dup && !(coversAll(i) && globstars > 1) {
+			out = append(out, strings.Join(ps[i:], "/"))
+		}
+		if s == "**" {
+			globstars++
 		}
 	}
 	return out
@@ -160,8 +250,13 @@ func ExpandTargets(cfg *Config, withImages bool, skipped *[]Skip) ([]Unit, map[s
 				if multi {
 					uid = t.ID + ":" + names[i]
 				}
-				// sbomops 自身のデータ (SBOM ファイル) を syft の sbom-cataloger が読まないように外す
-				ex := append(append([]string{}, t.Exclude...), "./**/.git/**", cfg.DataDir)
+				// 除外の順: target の exclude → 全体の exclude → ツールの置き場 → .git と sbomops 自身のデータ
+				// (SBOM ファイルを syft の sbom-cataloger が読まないように) → root が / ならシステムの領域
+				ex := append(append([]string{}, t.Exclude...), cfg.Exclude...)
+				if cfg.ExcludeToolCaches {
+					ex = append(ex, ToolCacheExcludes...)
+				}
+				ex = append(ex, "./**/.git/**", cfg.DataDir)
 				if strings.TrimRight(p, "/") == "" {
 					ex = append(ex, SystemExcludes...)
 				}
